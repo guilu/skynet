@@ -2402,7 +2402,7 @@ export function createAccessory(type, palette) {
         return extrudeShape(s, depth, hexWallMat)
       }
 
-      const cellR = 0.095
+      const cellR = 0.135
       const spacing = cellR * 1.66
       const offsets: [number, number][] = [[0, 0]]
       for (let i = 0; i < 6; i++) {
@@ -2412,54 +2412,55 @@ export function createAccessory(type, palette) {
       for (const [idx, [ox, oy]] of offsets.entries()) {
         const cell = new THREE.Group()
         cell.position.set(ox, oy, 0)
-        const wall = makeHexCell(cellR, cellR * 0.72, 0.08)
-        const core = new THREE.Mesh(new THREE.CircleGeometry(cellR * 0.64, 6), hexCoreMat.clone())
+        const wall = makeHexCell(cellR, cellR * 0.76, 0.11)
+        const core = new THREE.Mesh(new THREE.CircleGeometry(cellR * 0.68, 6), hexCoreMat.clone())
         core.name = `hiveCore${idx}`
         core.rotation.z = Math.PI / 6
-        core.position.z = 0.02
+        core.position.z = -0.01
         cell.add(wall, core)
         cluster.add(cell)
       }
       hive.add(cluster)
 
-      // 5 mini-drones / abejitas robóticas con alas batientes
-      const beeBodyMat = plasticMat(0x7c3aed)
-      beeBodyMat.emissive = new THREE.Color(0x5b21b6)
-      beeBodyMat.emissiveIntensity = 0.35
-      const beeStripeMat = new THREE.MeshBasicMaterial({ color: 0xfde047 })
-      const beeEyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-      const wingMat = new THREE.MeshBasicMaterial({
+      // 5 mini Skynys con propulsores en las manos que salen de sus celdas, revolotean y vuelven
+      const glow = miniAgentGlow()
+      const miniColors = [0xa5b4fc, 0x5eead4, 0xfde047, 0xf0abfc, 0x7dd3fc]
+      const jetMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.85,
+      })
+      const jetCoreMat = new THREE.MeshBasicMaterial({
         color: 0xe0f2fe,
         transparent: true,
-        opacity: 0.65,
-        side: THREE.DoubleSide,
-        depthWrite: false,
+        opacity: 0.95,
       })
+      const jetGeo = new THREE.ConeGeometry(0.028, 0.12, 10)
+      jetGeo.translate(0, -0.06, 0)
+      const jetCoreGeo = new THREE.ConeGeometry(0.015, 0.075, 8)
+      jetCoreGeo.translate(0, -0.038, 0)
 
       for (let i = 0; i < 5; i++) {
-        const bee = new THREE.Group()
-        bee.name = `swarmBee${i}`
-        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.045, 6, 12), beeBodyMat)
-        body.rotation.x = Math.PI / 2
-        const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.008, 8, 16), beeStripeMat)
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.016, 0.014), beeEyeMat)
-        visor.position.set(0, 0.012, 0.044)
-
-        const wingGeo = new THREE.CircleGeometry(0.042, 12)
-        const wingL = new THREE.Mesh(wingGeo, wingMat)
-        wingL.name = 'wingL'
-        wingL.scale.set(1.3, 0.55, 1)
-        wingL.position.set(-0.045, 0.035, 0)
-        wingL.rotation.x = -Math.PI / 2
-
-        const wingR = new THREE.Mesh(wingGeo, wingMat)
-        wingR.name = 'wingR'
-        wingR.scale.set(1.3, 0.55, 1)
-        wingR.position.set(0.045, 0.035, 0)
-        wingR.rotation.x = -Math.PI / 2
-
-        bee.add(body, stripe, visor, wingL, wingR)
-        hive.add(bee)
+        const mini = miniAgent(miniColors[i], glow)
+        mini.name = `swarmMini${i}`
+        mini.scale.setScalar(0.54)
+        for (const [jIdx, side] of [-1, 1].entries()) {
+          const jet = new THREE.Group()
+          jet.name = `miniJet${jIdx}`
+          jet.position.set(side * 0.19, -0.115, 0.025)
+          const flame = new THREE.Mesh(jetGeo, jetMat)
+          const inner = new THREE.Mesh(jetCoreGeo, jetCoreMat)
+          jet.add(flame, inner)
+          mini.add(jet)
+        }
+        const [hx, hy] = offsets[i + 1]
+        mini.userData = {
+          homeX: hx,
+          homeY: 1.18 + hy,
+          homeZ: 0.02,
+          phaseOffset: i * 0.11,
+        }
+        hive.add(mini)
       }
 
       group.add(hive)

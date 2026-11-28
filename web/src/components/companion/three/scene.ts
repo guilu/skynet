@@ -2306,35 +2306,71 @@ export class SkynyScene {
         if (hive) {
           const appear = animate ? smoothstep(stateElapsed / 420) : 1
           const cluster = hive.getObjectByName('hiveCluster')
+          const hiveBob = animate ? Math.sin(elapsed * 2.1) * 0.03 : 0
+          const hiveRotY = animate ? Math.sin(elapsed * 0.9) * 0.14 : 0.08
           if (cluster) {
             popChild(cluster, appear, 1.15)
-            cluster.position.y = 1.18 + (animate ? Math.sin(elapsed * 2.1) * 0.03 : 0)
-            cluster.rotation.y = animate ? Math.sin(elapsed * 0.9) * 0.18 : 0.1
+            cluster.position.y = 1.18 + hiveBob
+            cluster.rotation.y = hiveRotY
             for (let i = 0; i < 7; i++) {
               const core = cluster.getObjectByName(`hiveCore${i}`)
               if (core && core instanceof THREE.Mesh) {
-                core.material.opacity = 0.45 + 0.45 * Math.sin(elapsed * 3.8 + i * 0.9)
+                core.material.opacity = 0.35 + 0.45 * Math.sin(elapsed * 3.8 + i * 0.9)
               }
             }
           }
           for (let i = 0; i < 5; i++) {
-            const bee = hive.getObjectByName(`swarmBee${i}`)
-            if (bee) {
-              popChild(bee, appear, 1.1)
-              const t = (animate && this.idle ? elapsed * (1.5 + i * 0.18) : 0) + i * 1.25
-              const rx = 0.95 + (i % 2) * 0.28
+            const mini = hive.getObjectByName(`swarmMini${i}`)
+            if (mini) {
+              const baseScale = 0.54 * appear
+              mini.scale.setScalar(Math.max(1e-4, baseScale))
+              const { homeX, homeY, homeZ, phaseOffset } = mini.userData
+              const cycle = animate && this.idle ? (stateElapsed / 6400 + phaseOffset) % 1 : 0
+              const outMix =
+                cycle < 0.14
+                  ? 0
+                  : cycle < 0.34
+                    ? smoothstep((cycle - 0.14) / 0.2)
+                    : cycle < 0.72
+                      ? 1
+                      : cycle < 0.9
+                        ? 1 - smoothstep((cycle - 0.72) / 0.18)
+                        : 0
+
+              const t = (animate && this.idle ? elapsed * (1.45 + i * 0.16) : 0) + i * 1.25
+              const rx = 0.96 + (i % 2) * 0.28
               const rz = 0.58 + (i % 3) * 0.16
-              const x = Math.cos(t) * rx
-              const z = Math.sin(t) * rz + 0.18
-              const y = 0.55 + Math.sin(t * 2 + i) * 0.34
-              bee.position.set(x, y, z)
-              bee.rotation.y = Math.atan2(-Math.sin(t) * rx, Math.cos(t) * rz)
-              bee.rotation.x = Math.cos(t * 2 + i) * 0.18
-              const flap = animate ? Math.sin(elapsed * 42 + i * 2) * 0.65 : 0.2
-              const wL = bee.getObjectByName('wingL')
-              const wR = bee.getObjectByName('wingR')
-              if (wL) wL.rotation.z = flap
-              if (wR) wR.rotation.z = -flap
+              const flyX = Math.cos(t) * rx
+              const flyY = 0.52 + Math.sin(t * 2 + i) * 0.32
+              const flyZ = Math.sin(t) * rz + 0.22
+
+              const hx = homeX * Math.cos(hiveRotY)
+              const hy = homeY + hiveBob
+              const hz = homeZ - homeX * Math.sin(hiveRotY)
+
+              mini.position.set(
+                hx + (flyX - hx) * outMix,
+                hy + (flyY - hy) * outMix,
+                hz + (flyZ - hz) * outMix,
+              )
+
+              const flyYaw = Math.atan2(-Math.sin(t) * rx, Math.cos(t) * rz)
+              mini.rotation.y = hiveRotY + (flyYaw - hiveRotY) * outMix
+              mini.rotation.x = outMix * 0.14
+
+              const jetPower = outMix > 0.04 ? 0.65 + 0.35 * outMix : 0
+              const flicker = 0.85 + 0.3 * Math.sin(elapsed * 38 + i * 2)
+              for (const jName of ['miniJet0', 'miniJet1']) {
+                const jet = mini.getObjectByName(jName)
+                if (jet) {
+                  jet.visible = jetPower > 0.02
+                  jet.scale.set(
+                    0.8 + jetPower * 0.3,
+                    Math.max(0.05, jetPower * flicker),
+                    0.8 + jetPower * 0.3,
+                  )
+                }
+              }
             }
           }
         }
