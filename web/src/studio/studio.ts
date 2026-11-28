@@ -151,6 +151,14 @@ document.body.innerHTML = `
           <button type="button" data-action="retry" hidden>Reintentar</button>
         </div>
         <div class="st-filters" role="group" aria-label="Filtrar por categoría"></div>
+        <div class="st-search">
+          <input
+            type="search"
+            data-state-search
+            placeholder="Buscar estado (ej. swarm, checkpoint…)"
+            aria-label="Buscar estado"
+          />
+        </div>
         <ul></ul>
       </aside>
     </main>
@@ -195,8 +203,15 @@ new ResizeObserver(() => requestAnimationFrame(fit)).observe(stage)
 fit()
 
 const filtersEl = $<HTMLDivElement>('.st-filters')
+const searchInput = $<HTMLInputElement>('[data-state-search]')
 let activeFilter: 'all' | StateCategory = 'all'
+let searchQuery = ''
 const collapsedCats = new Set<StateCategory>()
+
+searchInput.addEventListener('input', () => {
+  searchQuery = searchInput.value.trim().toLowerCase()
+  renderStates()
+})
 
 const colors = () => readColors().body
 function renderFilters() {
@@ -224,10 +239,21 @@ function renderStates() {
     activeFilter === 'all'
       ? STATE_CATEGORIES
       : STATE_CATEGORIES.filter((cat) => cat.id === activeFilter)
-  list.innerHTML = cats
+  const matchesQuery = (m: (typeof STATES_META)[number]) => {
+    if (!searchQuery) return true
+    const acc = STATE_CONFIG[m.state].accessory ?? ''
+    return (
+      m.state.toLowerCase().includes(searchQuery) ||
+      m.label.toLowerCase().includes(searchQuery) ||
+      m.when.toLowerCase().includes(searchQuery) ||
+      acc.toLowerCase().includes(searchQuery)
+    )
+  }
+  const html = cats
     .map((cat) => {
-      const items = STATES_META.filter((m) => m.category === cat.id)
-      const collapsed = activeFilter === 'all' && collapsedCats.has(cat.id)
+      const items = STATES_META.filter((m) => m.category === cat.id && matchesQuery(m))
+      if (searchQuery && items.length === 0) return ''
+      const collapsed = !searchQuery && activeFilter === 'all' && collapsedCats.has(cat.id)
       return `<li class="st-cat">
         <button type="button" class="st-cat-toggle" data-cat="${cat.id}" aria-expanded="${!collapsed}">
           <span class="st-cat-chev" aria-hidden="true">${collapsed ? '▸' : '▾'}</span>
@@ -238,6 +264,7 @@ function renderStates() {
       </li>`
     })
     .join('')
+  list.innerHTML = html || `<li class="st-empty">Sin estados que coincidan</li>`
   renderFilters()
   const i = STATES_META.findIndex((s) => s.state === skyny.current)
   $('[data-out="count"]').textContent = `${i + 1} / ${STATES_META.length}`
