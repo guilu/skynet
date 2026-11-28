@@ -1804,6 +1804,27 @@ export class SkynyScene {
           drone.rotation.x = -0.15 * flight
         })
         break
+      case 'pair-coding': {
+        // El compañero da vueltas sobre el aro, siempre mirando hacia Skyny.
+        const appear = animate ? smoothstep(stateElapsed / 520) : 1
+        const ring = this.accessory.getObjectByName('pairRing')
+        if (ring) ring.scale.setScalar(Math.max(1e-4, appear))
+        const buddy = this.accessory.getObjectByName('pairBuddy')
+        if (buddy) {
+          const tilt = ring ? ring.rotation.x : Math.PI / 2 - 0.24
+          const angle = (animate && this.idle ? stateElapsed / 1300 : 0) + 0.5
+          const r = 1.095
+          buddy.position.set(
+            Math.cos(angle) * r,
+            0.26 + Math.sin(angle) * r * Math.cos(tilt) + Math.sin(elapsed * 3) * 0.025,
+            Math.sin(angle) * r * Math.sin(tilt),
+          )
+          popChild(buddy, appear, 1.22)
+          buddy.rotation.y = -Math.cos(angle) * 0.6
+          buddy.rotation.z = animate ? Math.sin(elapsed * 2.2) * 0.08 : 0
+        }
+        break
+      }
       case 'recalling': {
         const recallGrp = this.accessory.getObjectByName('recallGroup')
         if (recallGrp) {

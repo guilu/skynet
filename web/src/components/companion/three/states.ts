@@ -379,7 +379,7 @@ export const STATE_CONFIG: Record<SkynyState, StateLook> = {
     entry: true,
     eyeColor: '#fde047',
   },
-  'pair-coding': { eyes: 'code-eyes', accessory: 'orbit', entry: true, eyeColor: '#5eead4' },
+  'pair-coding': { eyes: 'code-eyes', accessory: 'pair-orbit', entry: true, eyeColor: '#5eead4' },
   readonly: { eyes: 'shield-eyes', accessory: 'pause', entry: true, eyeColor: '#94a3b8' },
 }
 
