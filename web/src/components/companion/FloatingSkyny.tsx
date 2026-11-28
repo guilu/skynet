@@ -4,12 +4,14 @@ import { Icon } from '../icons/Icon'
 import { useCompanion } from './context'
 import { Skyny3D } from './load3d'
 import { can3D } from './look'
+import type { CompanionState } from './state'
 import { setCompanionPrefs, useCompanionPrefs } from './prefs'
 import { useSettledState } from './settle'
 import { FLOAT_ENTER_MS, FLOAT_EXIT_MS } from '../chat/curtainSequence'
 import { floatBox, floatGesture, floatPos, orbitAfter, type FloatGesture } from './float'
 import { takeQuip } from './gesture'
 import { sayOnScouter, useScouterText } from './scouter'
+import { useStateTour } from './tour'
 import type { MicroType } from './three/Skyny3D'
 
 /** Lo que mide Skyny flotando, y el margen con los bordes de la pantalla. */
@@ -24,6 +26,8 @@ const GROW = 1.75
 const MOBILE_NAV = 84
 /** Lo que espera tras irse volando antes de desmontarlo (sin gastar GPU mientras no se ve). */
 const LEAVE_MS = FLOAT_EXIT_MS + 200
+/** Sin nada que contar (ni en marcha ni pendiente): es cuando puede dar el paseo. */
+const QUIET: CompanionState[] = ['calm', 'sleeping']
 /** Menos que esto (px y ms) es un toque (¡boop!), no un arrastre. */
 const CLICK_PX = 6
 const CLICK_MS = 320
@@ -46,6 +50,10 @@ function useViewport() {
  * recuerda dónde lo dejaste. Solo él recibe clics: el resto de la capa deja pasar todo a la web.
  * Lo que dice Skyny (`sayOnScouter`) sale en el cristal del scouter si lo lleva puesto (si no dice
  * nada, el estado) y, sin él, pasa por su visor de derecha a izquierda, como en el login.
+ *
+ * Modo paseo (`tour` en las preferencias): sin nada en marcha ni pendiente un rato, va
+ * enseñando sus estados uno a uno, con un rótulo encima que dice cuál es y para qué sirve (así se
+ * lee como una demostración). Lo corta cualquier evento de verdad o tocarlo.
  *
  * Con `away` (la cortina del chat abierta) se va volando y se desmonta; al cerrarla vuelve.
  * Sin WebGL o con movimiento reducido no sale (el 2D de la barra ya cuenta lo mismo).
@@ -104,6 +112,18 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
   const blockMenu = useRef<() => void>(null)
   useEffect(() => () => blockMenu.current?.(), [])
   const touch = useMediaQuery('(pointer: coarse)')
+  // Cada vez que lo tocas, el paseo se corta y vuelve a esperar.
+  const [pokes, setPokes] = useState(0)
+  const cyber = prefs.face === 'cyber'
+  const tour = useStateTour(
+    prefs.tour &&
+      prefs.floating &&
+      three &&
+      !away &&
+      QUIET.includes(expression) &&
+      QUIET.includes(state),
+    pokes,
+  )
   const [boop, setBoop] = useState(0)
   const [micro, setMicro] = useState<{ type: MicroType; key: number } | null>(null)
   const react = (type: MicroType) => setMicro((m) => ({ type, key: (m?.key ?? 0) + 1 }))
@@ -119,6 +139,7 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     const gesture = floatGesture(e.pointerType, e.button, rotateMode)
     if (!gesture || drag.current) return
+    setPokes((n) => n + 1)
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = {
       gesture,
@@ -220,15 +241,15 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
       >
         <Suspense fallback={null}>
           <Skyny3D
-            state={state}
+            state={tour?.state ?? state}
             size={big}
             scouterZoom={false}
             boop={boop}
             micro={micro}
             orbit={orbit}
-            scouter={prefs.face === 'cyber' ? scouter : ''}
+            scouter={cyber ? scouter : ''}
             say={
-              prefs.face !== 'cyber' && visor.text
+              !cyber && visor.text
                 ? { text: visor.text.toUpperCase(), key: visor.key, scroll: true }
                 : null
             }
@@ -256,6 +277,17 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
         onLostPointerCapture={(e) => finish(e, false)}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {tour && (
+        <p
+          className="floating-skyny-tour"
+          data-side={at.x > 0.5 ? 'right' : 'left'}
+          data-above={at.y > 0.4 || undefined}
+          aria-hidden="true"
+        >
+          <b>{tour.label}</b>
+          {tour.when}
+        </p>
+      )}
       {touch && !away && (
         <button
           type="button"

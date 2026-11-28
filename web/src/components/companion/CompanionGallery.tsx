@@ -92,6 +92,15 @@ export function CompanionGallery() {
         <label>
           <input
             type="checkbox"
+            checked={prefs.tour}
+            disabled={!prefs.floating}
+            onChange={(e) => setCompanionPrefs({ tour: e.target.checked })}
+          />
+          Enseñar sus estados cuando no hay nada que hacer (Skyny flotante, uno cada pocos segundos)
+        </label>
+        <label>
+          <input
+            type="checkbox"
             checked={prefs.sound}
             onChange={(e) => setCompanionPrefs({ sound: e.target.checked })}
           />
