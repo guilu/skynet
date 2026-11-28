@@ -106,6 +106,18 @@ export const STATES_META = [
     when: 'Modo solo lectura o sin escritura permitida en el entorno.',
   },
   {
+    state: 'swarm',
+    category: 'agentic',
+    label: 'Nexo del Enjambre',
+    when: 'Varios agentes sincronizados coordinándose mediante un núcleo compartido.',
+  },
+  {
+    state: 'checkpoint',
+    category: 'sdlc',
+    label: 'Punto de Control',
+    when: 'Guardando una instantánea del estado antes de una operación crítica.',
+  },
+  {
     state: 'rate-limited',
     category: 'devops',
     label: 'Cooldown',
@@ -381,6 +393,8 @@ export const STATE_CONFIG: Record<SkynyState, StateLook> = {
   },
   'pair-coding': { eyes: 'code-eyes', accessory: 'pair-orbit', entry: true, eyeColor: '#5eead4' },
   readonly: { eyes: 'shield-eyes', accessory: 'pause', entry: true, eyeColor: '#94a3b8' },
+  swarm: { eyes: 'nodes', accessory: 'gyro-nexus', entry: true, eyeColor: '#c4b5fd' },
+  checkpoint: { eyes: 'reticle', accessory: 'hourglass-3d', entry: true, eyeColor: '#fde047' },
 }
 
 /** Letrero de cada estado al llegar. */
@@ -433,6 +447,8 @@ export const LED_MESSAGES: Record<SkynyState, string> = {
   'waiting-review': 'EN REVISION',
   'pair-coding': 'EN PAREJA',
   readonly: 'SOLO LECTURA',
+  swarm: 'ENJAMBRE',
+  checkpoint: 'CHECKPOINT',
 }
 
 /** Letreros cortos (Skyny pequeño). */
@@ -471,6 +487,8 @@ export const LED_COMPACT: Partial<Record<SkynyState, string>> = {
   'waiting-review': 'REV',
   'pair-coding': 'PAIR',
   readonly: 'LECTURA',
+  swarm: 'SWARM',
+  checkpoint: 'SAVE',
 }
 
 // =========================================================================

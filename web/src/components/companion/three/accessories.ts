@@ -2356,6 +2356,121 @@ export function createAccessory(type, palette) {
       }
       break
     }
+    case 'gyro-nexus': {
+      const nexus = new THREE.Group()
+      nexus.name = 'gyroNexus'
+      nexus.position.set(0, 1.16, 0.08)
+
+      const coreGeo = new THREE.IcosahedronGeometry(0.13, 0)
+      const coreMat = new THREE.MeshPhysicalMaterial({
+        color: 0xa78bfa,
+        emissive: 0x7c3aed,
+        emissiveIntensity: 0.55,
+        roughness: 0.2,
+        metalness: 0.15,
+        clearcoat: 0.8,
+      })
+      const core = new THREE.Mesh(coreGeo, coreMat)
+      core.name = 'gyroCore'
+      const coreWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(coreGeo, 1),
+        new THREE.LineBasicMaterial({ color: 0xede9fe, transparent: true, opacity: 0.85 }),
+      )
+      core.add(coreWire)
+      nexus.add(core)
+
+      const ringSpecs = [
+        { r: 0.25, color: 0xc4b5fd, nodeCol: 0xf0abfc, tiltX: 0.65, tiltZ: 0.25 },
+        { r: 0.33, color: 0x38bdf8, nodeCol: 0x7dd3fc, tiltX: -0.55, tiltZ: 0.9 },
+        { r: 0.41, color: 0xa855f7, nodeCol: 0xe9d5ff, tiltX: 1.05, tiltZ: -0.45 },
+      ]
+      for (const [idx, spec] of ringSpecs.entries()) {
+        const ringGroup = new THREE.Group()
+        ringGroup.name = `gyroRing${idx}`
+        ringGroup.rotation.set(spec.tiltX, 0, spec.tiltZ)
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(spec.r, 0.014, 12, 48),
+          new THREE.MeshPhysicalMaterial({
+            color: spec.color,
+            emissive: spec.color,
+            emissiveIntensity: 0.3,
+            metalness: 0.45,
+            roughness: 0.22,
+          }),
+        )
+        const node = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.042, 0),
+          new THREE.MeshBasicMaterial({ color: spec.nodeCol }),
+        )
+        node.position.set(spec.r, 0, 0)
+        ringGroup.add(ring, node)
+        nexus.add(ringGroup)
+      }
+
+      group.add(nexus)
+      break
+    }
+    case 'hourglass-3d': {
+      const hg = new THREE.Group()
+      hg.name = 'hourglass3d'
+      hg.position.set(0.98, 0.24, 0.28)
+
+      const goldMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf59e0b,
+        metalness: 0.6,
+        roughness: 0.24,
+        clearcoat: 0.5,
+      })
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfef3c7,
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.08,
+        clearcoat: 1,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+      const sandMat = new THREE.MeshBasicMaterial({ color: 0xfde047 })
+
+      const capGeo = new THREE.CylinderGeometry(0.185, 0.185, 0.032, 24)
+      const capTop = new THREE.Mesh(capGeo, goldMat)
+      capTop.position.y = 0.21
+      const capBot = new THREE.Mesh(capGeo, goldMat)
+      capBot.position.y = -0.21
+      hg.add(capTop, capBot)
+
+      const pillarGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.42, 10)
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + 0.4
+        const pillar = new THREE.Mesh(pillarGeo, goldMat)
+        pillar.position.set(Math.cos(a) * 0.155, 0, Math.sin(a) * 0.155)
+        hg.add(pillar)
+      }
+
+      const coneGeo = new THREE.ConeGeometry(0.135, 0.19, 24, 1, true)
+      const topGlass = new THREE.Mesh(coneGeo, glassMat)
+      topGlass.rotation.x = Math.PI
+      topGlass.position.y = 0.095
+      const botGlass = new THREE.Mesh(coneGeo, glassMat)
+      botGlass.position.y = -0.095
+      hg.add(topGlass, botGlass)
+
+      const sandTop = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.14, 20), sandMat)
+      sandTop.name = 'sandTop'
+      sandTop.rotation.x = Math.PI
+      sandTop.position.y = 0.075
+
+      const sandBot = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.14, 20), sandMat)
+      sandBot.name = 'sandBot'
+      sandBot.position.y = -0.19
+
+      const sandDrop = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 0), sandMat)
+      sandDrop.name = 'sandDrop'
+      hg.add(sandTop, sandBot, sandDrop)
+
+      group.add(hg)
+      break
+    }
   }
   return group
 }

@@ -2301,6 +2301,68 @@ export class SkynyScene {
         })
         break
       }
+      case 'swarm': {
+        const nexus = this.accessory.getObjectByName('gyroNexus')
+        if (nexus) {
+          const appear = animate ? smoothstep(stateElapsed / 420) : 1
+          popChild(nexus, appear, 1.18)
+          nexus.position.y = 1.16 + (animate ? Math.sin(elapsed * 2.4) * 0.035 : 0)
+          const core = nexus.getObjectByName('gyroCore')
+          if (core) {
+            core.rotation.y = animate && this.idle ? elapsed * 1.4 : 0.4
+            core.rotation.x = animate && this.idle ? elapsed * 0.9 : 0.3
+            const pulse = animate ? 1 + Math.sin(elapsed * 4.5) * 0.08 : 1
+            core.scale.setScalar(pulse)
+          }
+          const speeds = [
+            [1.8, 0.9, 0.4],
+            [-1.3, 2.1, -0.6],
+            [0.8, -1.7, 2.3],
+          ]
+          for (let i = 0; i < 3; i++) {
+            const ring = nexus.getObjectByName(`gyroRing${i}`)
+            if (ring && animate && this.idle) {
+              ring.rotation.x += speeds[i][0] * 0.016
+              ring.rotation.y += speeds[i][1] * 0.016
+              ring.rotation.z += speeds[i][2] * 0.016
+            }
+          }
+        }
+        break
+      }
+      case 'checkpoint': {
+        const hg = this.accessory.getObjectByName('hourglass3d')
+        if (hg) {
+          const appear = animate ? smoothstep(stateElapsed / 380) : 1
+          popChild(hg, appear, 1.16)
+          hg.position.y = 0.24 + (animate ? Math.sin(elapsed * 2.2) * 0.03 : 0)
+          const cycle = (stateElapsed % 3600) / 3600
+          const flipT = cycle > 0.78 ? smoothstep((cycle - 0.78) / 0.22) : 0
+          hg.rotation.z = animate && this.idle ? flipT * Math.PI : 0
+          hg.rotation.y = animate && this.idle ? Math.sin(elapsed * 1.2) * 0.25 : 0.2
+          const drain = cycle <= 0.78 ? cycle / 0.78 : 1
+          const sandTop = hg.getObjectByName('sandTop')
+          const sandBot = hg.getObjectByName('sandBot')
+          const sandDrop = hg.getObjectByName('sandDrop')
+          if (sandTop) {
+            const s = Math.max(0.05, 1 - drain)
+            sandTop.scale.set(s, s, s)
+            sandTop.position.y = 0.02 + s * 0.055
+          }
+          if (sandBot) {
+            const s = Math.max(0.08, drain)
+            sandBot.scale.set(s, s, s)
+            sandBot.position.y = -0.195 + s * 0.055
+          }
+          if (sandDrop) {
+            sandDrop.visible = cycle <= 0.76
+            const dropCycle = (elapsed * 3.4) % 1
+            sandDrop.position.y = -dropCycle * 0.14
+            sandDrop.rotation.y = elapsed * 6
+          }
+        }
+        break
+      }
     }
 
     // Movimiento horizontal y profundidad
