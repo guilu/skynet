@@ -2302,29 +2302,39 @@ export class SkynyScene {
         break
       }
       case 'swarm': {
-        const nexus = this.accessory.getObjectByName('gyroNexus')
-        if (nexus) {
+        const hive = this.accessory.getObjectByName('swarmHive')
+        if (hive) {
           const appear = animate ? smoothstep(stateElapsed / 420) : 1
-          popChild(nexus, appear, 1.18)
-          nexus.position.y = 1.16 + (animate ? Math.sin(elapsed * 2.4) * 0.035 : 0)
-          const core = nexus.getObjectByName('gyroCore')
-          if (core) {
-            core.rotation.y = animate && this.idle ? elapsed * 1.4 : 0.4
-            core.rotation.x = animate && this.idle ? elapsed * 0.9 : 0.3
-            const pulse = animate ? 1 + Math.sin(elapsed * 4.5) * 0.08 : 1
-            core.scale.setScalar(pulse)
+          const cluster = hive.getObjectByName('hiveCluster')
+          if (cluster) {
+            popChild(cluster, appear, 1.15)
+            cluster.position.y = 1.18 + (animate ? Math.sin(elapsed * 2.1) * 0.03 : 0)
+            cluster.rotation.y = animate ? Math.sin(elapsed * 0.9) * 0.18 : 0.1
+            for (let i = 0; i < 7; i++) {
+              const core = cluster.getObjectByName(`hiveCore${i}`)
+              if (core && core instanceof THREE.Mesh) {
+                core.material.opacity = 0.45 + 0.45 * Math.sin(elapsed * 3.8 + i * 0.9)
+              }
+            }
           }
-          const speeds = [
-            [1.8, 0.9, 0.4],
-            [-1.3, 2.1, -0.6],
-            [0.8, -1.7, 2.3],
-          ]
-          for (let i = 0; i < 3; i++) {
-            const ring = nexus.getObjectByName(`gyroRing${i}`)
-            if (ring && animate && this.idle) {
-              ring.rotation.x += speeds[i][0] * 0.016
-              ring.rotation.y += speeds[i][1] * 0.016
-              ring.rotation.z += speeds[i][2] * 0.016
+          for (let i = 0; i < 5; i++) {
+            const bee = hive.getObjectByName(`swarmBee${i}`)
+            if (bee) {
+              popChild(bee, appear, 1.1)
+              const t = (animate && this.idle ? elapsed * (1.5 + i * 0.18) : 0) + i * 1.25
+              const rx = 0.95 + (i % 2) * 0.28
+              const rz = 0.58 + (i % 3) * 0.16
+              const x = Math.cos(t) * rx
+              const z = Math.sin(t) * rz + 0.18
+              const y = 0.55 + Math.sin(t * 2 + i) * 0.34
+              bee.position.set(x, y, z)
+              bee.rotation.y = Math.atan2(-Math.sin(t) * rx, Math.cos(t) * rz)
+              bee.rotation.x = Math.cos(t * 2 + i) * 0.18
+              const flap = animate ? Math.sin(elapsed * 42 + i * 2) * 0.65 : 0.2
+              const wL = bee.getObjectByName('wingL')
+              const wR = bee.getObjectByName('wingR')
+              if (wL) wL.rotation.z = flap
+              if (wR) wR.rotation.z = -flap
             }
           }
         }
@@ -2335,7 +2345,6 @@ export class SkynyScene {
         if (hg) {
           const appear = animate ? smoothstep(stateElapsed / 380) : 1
           popChild(hg, appear, 1.16)
-          hg.position.y = 0.24 + (animate ? Math.sin(elapsed * 2.2) * 0.03 : 0)
           const cycle = (stateElapsed % 3600) / 3600
           const flipT = cycle > 0.78 ? smoothstep((cycle - 0.78) / 0.22) : 0
           hg.rotation.z = animate && this.idle ? flipT * Math.PI : 0
@@ -2906,6 +2915,14 @@ export class SkynyScene {
       const crossT = smoothstep(stateElapsed / 380)
       targetL.lerp(new THREE.Vector3(0.2, -0.22, 0.68), crossT)
       targetR.lerp(new THREE.Vector3(-0.2, -0.28, 0.74), crossT)
+    } else if (state === 'checkpoint') {
+      const lift = animate ? easeOutCubic(clamp01(stateElapsed / 380)) : 1
+      const floatY = animate ? Math.sin(elapsed * 2.4) * 0.055 : 0
+      targetR.set(0.86, 0.26 * lift - 0.12 * (1 - lift) + floatY, 0.42)
+    } else if (state === 'swarm' && animate) {
+      const sway = Math.sin(elapsed * 2.2) * 0.06
+      targetL.set(-0.82, 0.08 + sway, 0.36)
+      targetR.set(0.82, 0.08 - sway, 0.36)
     }
 
     const badgeScale =
@@ -3421,6 +3438,15 @@ export class SkynyScene {
       accChildren[0].position.copy(handR.position)
       accChildren[0].position.z += 0.34
       if (cfg.accessory === 'alert') accChildren[0].translateY(-0.055 * accChildren[0].scale.y)
+    } else if (state === 'checkpoint') {
+      const hg = this.accessory.getObjectByName('hourglass3d')
+      if (hg) {
+        hg.position.set(
+          handR.position.x + 0.06,
+          handR.position.y + 0.48 + (animate ? Math.sin(elapsed * 2.4 - 0.6) * 0.035 : 0),
+          handR.position.z + 0.14,
+        )
+      }
     }
 
     // Sombra Dinámica Reactiva a la Altura Y, Posición X/Z y Escala de transición

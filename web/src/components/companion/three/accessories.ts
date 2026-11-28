@@ -2356,58 +2356,113 @@ export function createAccessory(type, palette) {
       }
       break
     }
-    case 'gyro-nexus': {
-      const nexus = new THREE.Group()
-      nexus.name = 'gyroNexus'
-      nexus.position.set(0, 1.16, 0.08)
+    case 'swarm-hive': {
+      const hive = new THREE.Group()
+      hive.name = 'swarmHive'
 
-      const coreGeo = new THREE.IcosahedronGeometry(0.13, 0)
-      const coreMat = new THREE.MeshPhysicalMaterial({
-        color: 0xa78bfa,
-        emissive: 0x7c3aed,
-        emissiveIntensity: 0.55,
-        roughness: 0.2,
-        metalness: 0.15,
-        clearcoat: 0.8,
+      // Panal hexagonal 3D flotante (celda central + 6 alrededor)
+      const cluster = new THREE.Group()
+      cluster.name = 'hiveCluster'
+      cluster.position.set(0, 1.18, -0.06)
+
+      const hexWallMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf59e0b,
+        emissive: 0x92400e,
+        emissiveIntensity: 0.25,
+        metalness: 0.35,
+        roughness: 0.28,
+        clearcoat: 0.5,
       })
-      const core = new THREE.Mesh(coreGeo, coreMat)
-      core.name = 'gyroCore'
-      const coreWire = new THREE.LineSegments(
-        new THREE.EdgesGeometry(coreGeo, 1),
-        new THREE.LineBasicMaterial({ color: 0xede9fe, transparent: true, opacity: 0.85 }),
-      )
-      core.add(coreWire)
-      nexus.add(core)
+      const hexCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.85,
+      })
 
-      const ringSpecs = [
-        { r: 0.25, color: 0xc4b5fd, nodeCol: 0xf0abfc, tiltX: 0.65, tiltZ: 0.25 },
-        { r: 0.33, color: 0x38bdf8, nodeCol: 0x7dd3fc, tiltX: -0.55, tiltZ: 0.9 },
-        { r: 0.41, color: 0xa855f7, nodeCol: 0xe9d5ff, tiltX: 1.05, tiltZ: -0.45 },
-      ]
-      for (const [idx, spec] of ringSpecs.entries()) {
-        const ringGroup = new THREE.Group()
-        ringGroup.name = `gyroRing${idx}`
-        ringGroup.rotation.set(spec.tiltX, 0, spec.tiltZ)
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(spec.r, 0.014, 12, 48),
-          new THREE.MeshPhysicalMaterial({
-            color: spec.color,
-            emissive: spec.color,
-            emissiveIntensity: 0.3,
-            metalness: 0.45,
-            roughness: 0.22,
-          }),
-        )
-        const node = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.042, 0),
-          new THREE.MeshBasicMaterial({ color: spec.nodeCol }),
-        )
-        node.position.set(spec.r, 0, 0)
-        ringGroup.add(ring, node)
-        nexus.add(ringGroup)
+      const makeHexCell = (rOuter: number, rInner: number, depth: number) => {
+        const s = new THREE.Shape()
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.PI / 6
+          const x = Math.cos(a) * rOuter
+          const y = Math.sin(a) * rOuter
+          if (i === 0) s.moveTo(x, y)
+          else s.lineTo(x, y)
+        }
+        s.closePath()
+        const hole = new THREE.Path()
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.PI / 6
+          const x = Math.cos(a) * rInner
+          const y = Math.sin(a) * rInner
+          if (i === 0) hole.moveTo(x, y)
+          else hole.lineTo(x, y)
+        }
+        hole.closePath()
+        s.holes.push(hole)
+        return extrudeShape(s, depth, hexWallMat)
       }
 
-      group.add(nexus)
+      const cellR = 0.095
+      const spacing = cellR * 1.66
+      const offsets: [number, number][] = [[0, 0]]
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        offsets.push([Math.cos(a) * spacing, Math.sin(a) * spacing])
+      }
+      for (const [idx, [ox, oy]] of offsets.entries()) {
+        const cell = new THREE.Group()
+        cell.position.set(ox, oy, 0)
+        const wall = makeHexCell(cellR, cellR * 0.72, 0.08)
+        const core = new THREE.Mesh(new THREE.CircleGeometry(cellR * 0.64, 6), hexCoreMat.clone())
+        core.name = `hiveCore${idx}`
+        core.rotation.z = Math.PI / 6
+        core.position.z = 0.02
+        cell.add(wall, core)
+        cluster.add(cell)
+      }
+      hive.add(cluster)
+
+      // 5 mini-drones / abejitas robóticas con alas batientes
+      const beeBodyMat = plasticMat(0x7c3aed)
+      beeBodyMat.emissive = new THREE.Color(0x5b21b6)
+      beeBodyMat.emissiveIntensity = 0.35
+      const beeStripeMat = new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      const beeEyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      const wingMat = new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+
+      for (let i = 0; i < 5; i++) {
+        const bee = new THREE.Group()
+        bee.name = `swarmBee${i}`
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.045, 6, 12), beeBodyMat)
+        body.rotation.x = Math.PI / 2
+        const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.008, 8, 16), beeStripeMat)
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.016, 0.014), beeEyeMat)
+        visor.position.set(0, 0.012, 0.044)
+
+        const wingGeo = new THREE.CircleGeometry(0.042, 12)
+        const wingL = new THREE.Mesh(wingGeo, wingMat)
+        wingL.name = 'wingL'
+        wingL.scale.set(1.3, 0.55, 1)
+        wingL.position.set(-0.045, 0.035, 0)
+        wingL.rotation.x = -Math.PI / 2
+
+        const wingR = new THREE.Mesh(wingGeo, wingMat)
+        wingR.name = 'wingR'
+        wingR.scale.set(1.3, 0.55, 1)
+        wingR.position.set(0.045, 0.035, 0)
+        wingR.rotation.x = -Math.PI / 2
+
+        bee.add(body, stripe, visor, wingL, wingR)
+        hive.add(bee)
+      }
+
+      group.add(hive)
       break
     }
     case 'hourglass-3d': {

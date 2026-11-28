@@ -393,7 +393,7 @@ export const STATE_CONFIG: Record<SkynyState, StateLook> = {
   },
   'pair-coding': { eyes: 'code-eyes', accessory: 'pair-orbit', entry: true, eyeColor: '#5eead4' },
   readonly: { eyes: 'shield-eyes', accessory: 'pause', entry: true, eyeColor: '#94a3b8' },
-  swarm: { eyes: 'nodes', accessory: 'gyro-nexus', entry: true, eyeColor: '#c4b5fd' },
+  swarm: { eyes: 'nodes', accessory: 'swarm-hive', entry: true, eyeColor: '#c4b5fd' },
   checkpoint: { eyes: 'reticle', accessory: 'hourglass-3d', entry: true, eyeColor: '#fde047' },
 }
 
