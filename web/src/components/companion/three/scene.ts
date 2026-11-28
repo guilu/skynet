@@ -2310,23 +2310,19 @@ export class SkynyScene {
           const hiveRotY = animate ? Math.sin(elapsed * 0.9) * 0.14 : 0.08
           if (cluster) {
             popChild(cluster, appear, 1.15)
-            cluster.position.y = 1.18 + hiveBob
+            cluster.position.y = 1.32 + hiveBob
             cluster.rotation.y = hiveRotY
-            for (let i = 0; i < 7; i++) {
-              const core = cluster.getObjectByName(`hiveCore${i}`)
-              if (core && core instanceof THREE.Mesh) {
-                core.material.opacity = 0.35 + 0.45 * Math.sin(elapsed * 3.8 + i * 0.9)
-              }
-            }
           }
-          for (let i = 0; i < 5; i++) {
+          let outSum = 0
+          for (let i = 0; i < 6; i++) {
             const mini = hive.getObjectByName(`swarmMini${i}`)
+            let outMix = 0
             if (mini) {
-              const baseScale = 0.54 * appear
+              const baseScale = 0.48 * appear
               mini.scale.setScalar(Math.max(1e-4, baseScale))
               const { homeX, homeY, homeZ, phaseOffset } = mini.userData
               const cycle = animate && this.idle ? (stateElapsed / 6400 + phaseOffset) % 1 : 0
-              const outMix =
+              outMix =
                 cycle < 0.14
                   ? 0
                   : cycle < 0.34
@@ -2337,8 +2333,8 @@ export class SkynyScene {
                         ? 1 - smoothstep((cycle - 0.72) / 0.18)
                         : 0
 
-              const t = (animate && this.idle ? elapsed * (1.45 + i * 0.16) : 0) + i * 1.25
-              const rx = 0.96 + (i % 2) * 0.28
+              const t = (animate && this.idle ? elapsed * (1.45 + i * 0.14) : 0) + i * 1.05
+              const rx = 0.98 + (i % 2) * 0.26
               const rz = 0.58 + (i % 3) * 0.16
               const flyX = Math.cos(t) * rx
               const flyY = 0.52 + Math.sin(t * 2 + i) * 0.32
@@ -2371,6 +2367,24 @@ export class SkynyScene {
                   )
                 }
               }
+            }
+            outSum += outMix
+            if (cluster) {
+              const core = cluster.getObjectByName(`hiveCore${i + 1}`)
+              if (core && core instanceof THREE.Mesh) {
+                core.material.opacity =
+                  outMix > 0.05
+                    ? 0.12 + outMix * (0.35 + 0.45 * Math.sin(elapsed * 3.8 + i * 0.9))
+                    : 0.12
+              }
+            }
+          }
+          if (cluster) {
+            const centerCore = cluster.getObjectByName('hiveCore0')
+            if (centerCore && centerCore instanceof THREE.Mesh) {
+              const avgOut = outSum / 6
+              centerCore.material.opacity =
+                avgOut > 0.05 ? 0.16 + avgOut * (0.35 + 0.4 * Math.sin(elapsed * 3.2)) : 0.16
             }
           }
         }

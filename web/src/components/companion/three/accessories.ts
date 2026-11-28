@@ -2363,7 +2363,7 @@ export function createAccessory(type, palette) {
       // Panal hexagonal 3D flotante (celda central + 6 alrededor)
       const cluster = new THREE.Group()
       cluster.name = 'hiveCluster'
-      cluster.position.set(0, 1.18, -0.06)
+      cluster.position.set(0, 1.32, -0.08)
 
       const hexWallMat = new THREE.MeshPhysicalMaterial({
         color: 0xf59e0b,
@@ -2402,7 +2402,7 @@ export function createAccessory(type, palette) {
         return extrudeShape(s, depth, hexWallMat)
       }
 
-      const cellR = 0.135
+      const cellR = 0.21
       const spacing = cellR * 1.66
       const offsets: [number, number][] = [[0, 0]]
       for (let i = 0; i < 6; i++) {
@@ -2412,19 +2412,19 @@ export function createAccessory(type, palette) {
       for (const [idx, [ox, oy]] of offsets.entries()) {
         const cell = new THREE.Group()
         cell.position.set(ox, oy, 0)
-        const wall = makeHexCell(cellR, cellR * 0.76, 0.11)
-        const core = new THREE.Mesh(new THREE.CircleGeometry(cellR * 0.68, 6), hexCoreMat.clone())
+        const wall = makeHexCell(cellR, cellR * 0.78, 0.12)
+        const core = new THREE.Mesh(new THREE.CircleGeometry(cellR * 0.72, 6), hexCoreMat.clone())
         core.name = `hiveCore${idx}`
         core.rotation.z = Math.PI / 6
-        core.position.z = -0.01
+        core.position.z = -0.015
         cell.add(wall, core)
         cluster.add(cell)
       }
       hive.add(cluster)
 
-      // 5 mini Skynys con propulsores en las manos que salen de sus celdas, revolotean y vuelven
+      // 6 mini Skynys ocupando las 6 celdas exteriores, con propulsores en las manos
       const glow = miniAgentGlow()
-      const miniColors = [0xa5b4fc, 0x5eead4, 0xfde047, 0xf0abfc, 0x7dd3fc]
+      const miniColors = [0xa5b4fc, 0x5eead4, 0xfde047, 0xf0abfc, 0x7dd3fc, 0xfdba74]
       const jetMat = new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
         transparent: true,
@@ -2435,15 +2435,18 @@ export function createAccessory(type, palette) {
         transparent: true,
         opacity: 0.95,
       })
-      const jetGeo = new THREE.ConeGeometry(0.028, 0.12, 10)
-      jetGeo.translate(0, -0.06, 0)
-      const jetCoreGeo = new THREE.ConeGeometry(0.015, 0.075, 8)
-      jetCoreGeo.translate(0, -0.038, 0)
+      // Cono invertido (base ancha arriba pegada a la mano, punta hacia abajo)
+      const jetGeo = new THREE.ConeGeometry(0.032, 0.13, 10)
+      jetGeo.rotateX(Math.PI)
+      jetGeo.translate(0, -0.065, 0)
+      const jetCoreGeo = new THREE.ConeGeometry(0.017, 0.08, 8)
+      jetCoreGeo.rotateX(Math.PI)
+      jetCoreGeo.translate(0, -0.04, 0)
 
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 6; i++) {
         const mini = miniAgent(miniColors[i], glow)
         mini.name = `swarmMini${i}`
-        mini.scale.setScalar(0.54)
+        mini.scale.setScalar(0.48)
         for (const [jIdx, side] of [-1, 1].entries()) {
           const jet = new THREE.Group()
           jet.name = `miniJet${jIdx}`
@@ -2456,9 +2459,9 @@ export function createAccessory(type, palette) {
         const [hx, hy] = offsets[i + 1]
         mini.userData = {
           homeX: hx,
-          homeY: 1.18 + hy,
-          homeZ: 0.02,
-          phaseOffset: i * 0.11,
+          homeY: 1.32 + hy,
+          homeZ: -0.01,
+          phaseOffset: i * 0.09,
         }
         hive.add(mini)
       }
