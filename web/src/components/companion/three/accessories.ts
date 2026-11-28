@@ -32,6 +32,61 @@ export const plasticMat = (hex) =>
     clearcoatRoughness: 0.3,
   })
 
+/** Los ojos brillantes de los mini agentes (dos barras cian). */
+function miniAgentGlow() {
+  const eyeCanvas = document.createElement('canvas')
+  eyeCanvas.width = eyeCanvas.height = 256
+  const eyeCtx = eyeCanvas.getContext('2d')
+  eyeCtx.lineCap = 'round'
+  for (const [width, color, blur] of [
+    [31, '#00d2ff', 24],
+    [17, '#f4ffff', 5],
+  ]) {
+    eyeCtx.strokeStyle = color
+    eyeCtx.lineWidth = width
+    eyeCtx.shadowColor = '#00dcff'
+    eyeCtx.shadowBlur = blur
+    eyeCtx.beginPath()
+    for (const x of [88, 168]) {
+      eyeCtx.moveTo(x, 96)
+      eyeCtx.lineTo(x, 160)
+    }
+    eyeCtx.stroke()
+  }
+  const eyeTexture = new THREE.CanvasTexture(eyeCanvas)
+  return new THREE.MeshBasicMaterial({
+    map: eyeTexture,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+  })
+}
+
+/** Un mini agente: el cuerpo de Skyny a escala, con visor, ojos y manos. */
+function miniAgent(color, glow) {
+  const visor = plasticMat(0x101527),
+    white = plasticMat(0xf5f4ff)
+  const drone = new THREE.Group()
+  const body = new THREE.Mesh(createBodyGeometry(), plasticMat(color))
+  body.scale.setScalar(0.21)
+  drone.add(body)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.011, 10, 32), white)
+  rim.position.set(0, -0.008, 0.115)
+  drone.add(rim)
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.072, 32), visor)
+  face.position.set(0, -0.008, 0.117)
+  drone.add(face)
+  const eyes = new THREE.Mesh(new THREE.PlaneGeometry(0.135, 0.135), glow)
+  eyes.position.set(0, -0.008, 0.125)
+  drone.add(eyes)
+  for (const side of [-1, 1]) {
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), white)
+    hand.position.set(side * 0.19, -0.085, 0.025)
+    drone.add(hand)
+  }
+  return drone
+}
+
 export function delegationDispatch(ms) {
   const cycle = 5200,
     phase = ms % cycle
@@ -1130,56 +1185,32 @@ export function createAccessory(type, palette) {
     }
     case 'satellite-drones': {
       group.name = 'subagentsGroup'
-      const visor = plasticMat(0x101527),
-        white = plasticMat(0xf5f4ff)
-      const eyeCanvas = document.createElement('canvas')
-      eyeCanvas.width = eyeCanvas.height = 256
-      const eyeCtx = eyeCanvas.getContext('2d')
-      eyeCtx.lineCap = 'round'
-      for (const [width, color, blur] of [
-        [31, '#00d2ff', 24],
-        [17, '#f4ffff', 5],
-      ]) {
-        eyeCtx.strokeStyle = color
-        eyeCtx.lineWidth = width
-        eyeCtx.shadowColor = '#00dcff'
-        eyeCtx.shadowBlur = blur
-        eyeCtx.beginPath()
-        for (const x of [88, 168]) {
-          eyeCtx.moveTo(x, 96)
-          eyeCtx.lineTo(x, 160)
-        }
-        eyeCtx.stroke()
-      }
-      const eyeTexture = new THREE.CanvasTexture(eyeCanvas)
-      const glow = new THREE.MeshBasicMaterial({
-        map: eyeTexture,
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-      })
-      for (let i = 0; i < 2; i++) {
-        const drone = new THREE.Group()
-        const shell = plasticMat(i === 0 ? 0xa5b4fc : 0xf0abdf)
-        const body = new THREE.Mesh(createBodyGeometry(), shell)
-        body.scale.setScalar(0.21)
-        drone.add(body)
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.011, 10, 32), white)
-        rim.position.set(0, -0.008, 0.115)
-        drone.add(rim)
-        const face = new THREE.Mesh(new THREE.CircleGeometry(0.072, 32), visor)
-        face.position.set(0, -0.008, 0.117)
-        drone.add(face)
-        const eyes = new THREE.Mesh(new THREE.PlaneGeometry(0.135, 0.135), glow)
-        eyes.position.set(0, -0.008, 0.125)
-        drone.add(eyes)
-        for (const side of [-1, 1]) {
-          const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), white)
-          hand.position.set(side * 0.19, -0.085, 0.025)
-          drone.add(hand)
-        }
-        group.add(drone)
-      }
+      const glow = miniAgentGlow()
+      for (let i = 0; i < 2; i++) group.add(miniAgent(i === 0 ? 0xa5b4fc : 0xf0abdf, glow))
+      break
+    }
+    case 'pair-orbit': {
+      // En pareja: un aro y, sobre él, un compañero (el mismo mini agente de «Delegando»).
+      group.name = 'pairGroup'
+      const ringShape = new THREE.Shape().absarc(0, 0, 1.12, 0, Math.PI * 2, false)
+      ringShape.holes.push(new THREE.Path().absarc(0, 0, 1.07, 0, Math.PI * 2, true))
+      const ring = extrudeShape(
+        ringShape,
+        0.015,
+        new THREE.MeshBasicMaterial({
+          color: 0x5eead4,
+          transparent: true,
+          opacity: 0.42,
+          side: THREE.DoubleSide,
+        }),
+      )
+      ring.name = 'pairRing'
+      ring.rotation.x = Math.PI / 2 - 0.24
+      ring.position.y = 0.26
+      group.add(ring)
+      const buddy = miniAgent(0xa5b4fc, miniAgentGlow())
+      buddy.name = 'pairBuddy'
+      group.add(buddy)
       break
     }
     case 'memory-file': {
