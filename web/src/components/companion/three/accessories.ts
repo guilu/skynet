@@ -2363,7 +2363,7 @@ export function createAccessory(type, palette) {
       // Panal hexagonal 3D flotante (celda central + 6 alrededor)
       const cluster = new THREE.Group()
       cluster.name = 'hiveCluster'
-      cluster.position.set(0, 1.32, -0.08)
+      cluster.position.set(0, 1.62, -0.08)
 
       const hexWallMat = new THREE.MeshPhysicalMaterial({
         color: 0xf59e0b,
@@ -2459,8 +2459,7 @@ export function createAccessory(type, palette) {
         const [hx, hy] = offsets[i + 1]
         mini.userData = {
           homeX: hx,
-          homeY: 1.32 + hy,
-          homeZ: -0.01,
+          homeY: hy,
           phaseOffset: i * 0.09,
         }
         hive.add(mini)
