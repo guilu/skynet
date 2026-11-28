@@ -2310,7 +2310,7 @@ export class SkynyScene {
           const hiveRotY = animate ? Math.sin(elapsed * 0.9) * 0.14 : 0.08
           if (cluster) {
             popChild(cluster, appear, 1.15)
-            cluster.position.y = 0.12 + hiveBob
+            cluster.position.y = 0.34 + hiveBob
             cluster.rotation.y = hiveRotY
           }
           let outSum = 0
@@ -2337,13 +2337,13 @@ export class SkynyScene {
               const rx = 0.98 + (i % 2) * 0.26
               const rz = 0.58 + (i % 3) * 0.16
               const flyX = Math.cos(t) * rx
-              const flyY = 0.28 + Math.sin(t * 2 + i) * 0.34
-              const flyZ = Math.sin(t) * rz + 0.48
+              const flyY = 0.38 + Math.sin(t * 2 + i) * 0.34
+              const flyZ = Math.sin(t) * rz + 0.68
 
               const localZ = 0.04
               const hx = homeX * Math.cos(hiveRotY) + localZ * Math.sin(hiveRotY)
-              const hy = 0.12 + homeY + 0.02 + hiveBob
-              const hz = 0.62 + localZ * Math.cos(hiveRotY) - homeX * Math.sin(hiveRotY)
+              const hy = 0.34 + homeY + 0.02 + hiveBob
+              const hz = 0.92 + localZ * Math.cos(hiveRotY) - homeX * Math.sin(hiveRotY)
 
               mini.position.set(
                 hx + (flyX - hx) * outMix,
