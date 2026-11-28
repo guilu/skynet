@@ -2301,6 +2301,127 @@ export class SkynyScene {
         })
         break
       }
+      case 'swarm': {
+        const hive = this.accessory.getObjectByName('swarmHive')
+        if (hive) {
+          const appear = animate ? smoothstep(stateElapsed / 420) : 1
+          const cluster = hive.getObjectByName('hiveCluster')
+          const hiveBob = animate ? Math.sin(elapsed * 2.1) * 0.03 : 0
+          const hiveRotY = animate ? Math.sin(elapsed * 0.9) * 0.14 : 0.08
+          if (cluster) {
+            popChild(cluster, appear, 1.15)
+            cluster.position.y = 1.12 + hiveBob
+            cluster.rotation.y = hiveRotY
+          }
+          let outSum = 0
+          for (let i = 0; i < 6; i++) {
+            const mini = hive.getObjectByName(`swarmMini${i}`)
+            let outMix = 0
+            if (mini) {
+              const baseScale = 0.48 * appear
+              mini.scale.setScalar(Math.max(1e-4, baseScale))
+              const { homeX, homeY, phaseOffset } = mini.userData
+              const cycle = animate && this.idle ? (stateElapsed / 6400 + phaseOffset) % 1 : 0
+              outMix =
+                cycle < 0.14
+                  ? 0
+                  : cycle < 0.34
+                    ? smoothstep((cycle - 0.14) / 0.2)
+                    : cycle < 0.72
+                      ? 1
+                      : cycle < 0.9
+                        ? 1 - smoothstep((cycle - 0.72) / 0.18)
+                        : 0
+
+              const t = (animate && this.idle ? elapsed * (1.45 + i * 0.14) : 0) + i * 1.05
+              const rx = 0.98 + (i % 2) * 0.26
+              const rz = 0.58 + (i % 3) * 0.16
+              const flyX = Math.cos(t) * rx
+              const flyY = 0.55 + Math.sin(t * 2 + i) * 0.34
+              const flyZ = Math.sin(t) * rz + 0.65
+
+              const hx = homeX * Math.cos(hiveRotY)
+              const hy = 1.12 + homeY + 0.015 + hiveBob
+              const hz = 0.86 - homeX * Math.sin(hiveRotY)
+
+              mini.position.set(
+                hx + (flyX - hx) * outMix,
+                hy + (flyY - hy) * outMix,
+                hz + (flyZ - hz) * outMix,
+              )
+
+              const flyYaw = Math.atan2(-Math.sin(t) * rx, Math.cos(t) * rz)
+              mini.rotation.y = hiveRotY + (flyYaw - hiveRotY) * outMix
+              mini.rotation.x = outMix * 0.14
+
+              const jetPower = outMix > 0.04 ? 0.65 + 0.35 * outMix : 0
+              const flicker = 0.85 + 0.3 * Math.sin(elapsed * 38 + i * 2)
+              for (const jName of ['miniJet0', 'miniJet1']) {
+                const jet = mini.getObjectByName(jName)
+                if (jet) {
+                  jet.visible = jetPower > 0.02
+                  jet.scale.set(
+                    0.8 + jetPower * 0.3,
+                    Math.max(0.05, jetPower * flicker),
+                    0.8 + jetPower * 0.3,
+                  )
+                }
+              }
+            }
+            outSum += outMix
+            if (cluster) {
+              const core = cluster.getObjectByName(`hiveCore${i + 1}`)
+              if (core && core instanceof THREE.Mesh) {
+                core.material.opacity =
+                  outMix > 0.05
+                    ? 0.12 + outMix * (0.35 + 0.45 * Math.sin(elapsed * 3.8 + i * 0.9))
+                    : 0.12
+              }
+            }
+          }
+          if (cluster) {
+            const centerCore = cluster.getObjectByName('hiveCore0')
+            if (centerCore && centerCore instanceof THREE.Mesh) {
+              const avgOut = outSum / 6
+              centerCore.material.opacity =
+                avgOut > 0.05 ? 0.16 + avgOut * (0.35 + 0.4 * Math.sin(elapsed * 3.2)) : 0.16
+            }
+          }
+        }
+        break
+      }
+      case 'checkpoint': {
+        const hg = this.accessory.getObjectByName('hourglass3d')
+        if (hg) {
+          const appear = animate ? smoothstep(stateElapsed / 380) : 1
+          popChild(hg, appear, 1.16)
+          const cycle = (stateElapsed % 3600) / 3600
+          const flipT = cycle > 0.78 ? smoothstep((cycle - 0.78) / 0.22) : 0
+          hg.rotation.z = animate && this.idle ? flipT * Math.PI : 0
+          hg.rotation.y = animate && this.idle ? Math.sin(elapsed * 1.2) * 0.25 : 0.2
+          const drain = cycle <= 0.78 ? cycle / 0.78 : 1
+          const sandTop = hg.getObjectByName('sandTop')
+          const sandBot = hg.getObjectByName('sandBot')
+          const sandDrop = hg.getObjectByName('sandDrop')
+          if (sandTop) {
+            const s = Math.max(0.05, 1 - drain)
+            sandTop.scale.set(s, s, s)
+            sandTop.position.y = 0.02 + s * 0.055
+          }
+          if (sandBot) {
+            const s = Math.max(0.08, drain)
+            sandBot.scale.set(s, s, s)
+            sandBot.position.y = -0.195 + s * 0.055
+          }
+          if (sandDrop) {
+            sandDrop.visible = cycle <= 0.76
+            const dropCycle = (elapsed * 3.4) % 1
+            sandDrop.position.y = -dropCycle * 0.14
+            sandDrop.rotation.y = elapsed * 6
+          }
+        }
+        break
+      }
     }
 
     // Movimiento horizontal y profundidad
@@ -2844,6 +2965,14 @@ export class SkynyScene {
       const crossT = smoothstep(stateElapsed / 380)
       targetL.lerp(new THREE.Vector3(0.2, -0.22, 0.68), crossT)
       targetR.lerp(new THREE.Vector3(-0.2, -0.28, 0.74), crossT)
+    } else if (state === 'checkpoint') {
+      const lift = animate ? easeOutCubic(clamp01(stateElapsed / 380)) : 1
+      const floatY = animate ? Math.sin(elapsed * 2.4) * 0.055 : 0
+      targetR.set(0.86, 0.26 * lift - 0.12 * (1 - lift) + floatY, 0.42)
+    } else if (state === 'swarm' && animate) {
+      const sway = Math.sin(elapsed * 2.2) * 0.06
+      targetL.set(-0.82, 0.08 + sway, 0.36)
+      targetR.set(0.82, 0.08 - sway, 0.36)
     }
 
     const badgeScale =
@@ -3359,6 +3488,15 @@ export class SkynyScene {
       accChildren[0].position.copy(handR.position)
       accChildren[0].position.z += 0.34
       if (cfg.accessory === 'alert') accChildren[0].translateY(-0.055 * accChildren[0].scale.y)
+    } else if (state === 'checkpoint') {
+      const hg = this.accessory.getObjectByName('hourglass3d')
+      if (hg) {
+        hg.position.set(
+          handR.position.x + 0.06,
+          handR.position.y + 0.48 + (animate ? Math.sin(elapsed * 2.4 - 0.6) * 0.035 : 0),
+          handR.position.z + 0.14,
+        )
+      }
     }
 
     // Sombra Dinámica Reactiva a la Altura Y, Posición X/Z y Escala de transición

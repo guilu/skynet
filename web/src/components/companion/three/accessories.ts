@@ -2356,6 +2356,179 @@ export function createAccessory(type, palette) {
       }
       break
     }
+    case 'swarm-hive': {
+      const hive = new THREE.Group()
+      hive.name = 'swarmHive'
+
+      // Panal hexagonal 3D flotante (celda central + 6 alrededor)
+      const cluster = new THREE.Group()
+      cluster.name = 'hiveCluster'
+      cluster.position.set(0, 1.12, 0.86)
+
+      const hexWallMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf59e0b,
+        emissive: 0x92400e,
+        emissiveIntensity: 0.25,
+        metalness: 0.35,
+        roughness: 0.28,
+        clearcoat: 0.5,
+      })
+      const hexCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.85,
+      })
+
+      const makeHexCell = (rOuter: number, rInner: number, depth: number) => {
+        const s = new THREE.Shape()
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.PI / 6
+          const x = Math.cos(a) * rOuter
+          const y = Math.sin(a) * rOuter
+          if (i === 0) s.moveTo(x, y)
+          else s.lineTo(x, y)
+        }
+        s.closePath()
+        const hole = new THREE.Path()
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.PI / 6
+          const x = Math.cos(a) * rInner
+          const y = Math.sin(a) * rInner
+          if (i === 0) hole.moveTo(x, y)
+          else hole.lineTo(x, y)
+        }
+        hole.closePath()
+        s.holes.push(hole)
+        return extrudeShape(s, depth, hexWallMat)
+      }
+
+      const cellR = 0.21
+      const spacing = cellR * 1.66
+      const offsets: [number, number][] = [[0, 0]]
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2
+        offsets.push([Math.cos(a) * spacing, Math.sin(a) * spacing])
+      }
+      for (const [idx, [ox, oy]] of offsets.entries()) {
+        const cell = new THREE.Group()
+        cell.position.set(ox, oy, 0)
+        const wall = makeHexCell(cellR, cellR * 0.78, 0.12)
+        const core = new THREE.Mesh(new THREE.CircleGeometry(cellR * 0.72, 6), hexCoreMat.clone())
+        core.name = `hiveCore${idx}`
+        core.rotation.z = Math.PI / 6
+        core.position.z = -0.015
+        cell.add(wall, core)
+        cluster.add(cell)
+      }
+      hive.add(cluster)
+
+      // 6 mini Skynys ocupando las 6 celdas exteriores, con propulsores en las manos
+      const glow = miniAgentGlow()
+      const miniColors = [0xa5b4fc, 0x5eead4, 0xfde047, 0xf0abfc, 0x7dd3fc, 0xfdba74]
+      const jetMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.85,
+      })
+      const jetCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.95,
+      })
+      // Cono invertido (base ancha arriba pegada a la mano, punta hacia abajo)
+      const jetGeo = new THREE.ConeGeometry(0.032, 0.13, 10)
+      jetGeo.rotateX(Math.PI)
+      jetGeo.translate(0, -0.065, 0)
+      const jetCoreGeo = new THREE.ConeGeometry(0.017, 0.08, 8)
+      jetCoreGeo.rotateX(Math.PI)
+      jetCoreGeo.translate(0, -0.04, 0)
+
+      for (let i = 0; i < 6; i++) {
+        const mini = miniAgent(miniColors[i], glow)
+        mini.name = `swarmMini${i}`
+        mini.scale.setScalar(0.48)
+        for (const [jIdx, side] of [-1, 1].entries()) {
+          const jet = new THREE.Group()
+          jet.name = `miniJet${jIdx}`
+          jet.position.set(side * 0.19, -0.115, 0.025)
+          const flame = new THREE.Mesh(jetGeo, jetMat)
+          const inner = new THREE.Mesh(jetCoreGeo, jetCoreMat)
+          jet.add(flame, inner)
+          mini.add(jet)
+        }
+        const [hx, hy] = offsets[i + 1]
+        mini.userData = {
+          homeX: hx,
+          homeY: hy,
+          phaseOffset: i * 0.09,
+        }
+        hive.add(mini)
+      }
+
+      group.add(hive)
+      break
+    }
+    case 'hourglass-3d': {
+      const hg = new THREE.Group()
+      hg.name = 'hourglass3d'
+      hg.position.set(0.98, 0.24, 0.28)
+
+      const goldMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf59e0b,
+        metalness: 0.6,
+        roughness: 0.24,
+        clearcoat: 0.5,
+      })
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfef3c7,
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.08,
+        clearcoat: 1,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+      const sandMat = new THREE.MeshBasicMaterial({ color: 0xfde047 })
+
+      const capGeo = new THREE.CylinderGeometry(0.185, 0.185, 0.032, 24)
+      const capTop = new THREE.Mesh(capGeo, goldMat)
+      capTop.position.y = 0.21
+      const capBot = new THREE.Mesh(capGeo, goldMat)
+      capBot.position.y = -0.21
+      hg.add(capTop, capBot)
+
+      const pillarGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.42, 10)
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + 0.4
+        const pillar = new THREE.Mesh(pillarGeo, goldMat)
+        pillar.position.set(Math.cos(a) * 0.155, 0, Math.sin(a) * 0.155)
+        hg.add(pillar)
+      }
+
+      const coneGeo = new THREE.ConeGeometry(0.135, 0.19, 24, 1, true)
+      const topGlass = new THREE.Mesh(coneGeo, glassMat)
+      topGlass.rotation.x = Math.PI
+      topGlass.position.y = 0.095
+      const botGlass = new THREE.Mesh(coneGeo, glassMat)
+      botGlass.position.y = -0.095
+      hg.add(topGlass, botGlass)
+
+      const sandTop = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.14, 20), sandMat)
+      sandTop.name = 'sandTop'
+      sandTop.rotation.x = Math.PI
+      sandTop.position.y = 0.075
+
+      const sandBot = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.14, 20), sandMat)
+      sandBot.name = 'sandBot'
+      sandBot.position.y = -0.19
+
+      const sandDrop = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 0), sandMat)
+      sandDrop.name = 'sandDrop'
+      hg.add(sandTop, sandBot, sandDrop)
+
+      group.add(hg)
+      break
+    }
   }
   return group
 }
