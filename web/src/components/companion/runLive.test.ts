@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runLive } from './runLive'
+import { richRunState, runLive } from './runLive'
 
 const stage = (id: string, attempt = 1, maxAttempts?: number) => ({
   id,
@@ -25,5 +25,23 @@ describe('Skyny en la banda de la ejecución', () => {
     expect(runLive(run, [stage('a', 2, 3)]).message).toBe('REINTENTO 1/2')
     expect(runLive(run, [stage('a', 3)]).message).toBe('INTENTO 3')
     expect(runLive(run, [stage('a')]).message).toBeUndefined()
+  })
+
+  it('elige un estado 3D rico según la fase activa', () => {
+    expect(
+      richRunState('running', { status: 'RUNNING', currentStageRunId: 'a' }, [
+        { ...stage('a'), stageKey: 'build', command: './gradlew build' },
+      ]),
+    ).toBe('building')
+    expect(
+      richRunState('running', { status: 'RUNNING', currentStageRunId: 'a' }, [
+        { ...stage('a'), stageKey: 'fanout', type: 'parallel' },
+      ]),
+    ).toBe('delegating')
+    expect(
+      richRunState('waiting', { status: 'WAITING_APPROVAL', currentStageRunId: 'a' }, [
+        { ...stage('a'), stageKey: 'gate', approval: { id: 'ap1' } as never },
+      ]),
+    ).toBe('waiting-review')
   })
 })
