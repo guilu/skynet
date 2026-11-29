@@ -2532,7 +2532,7 @@ export function createAccessory(type, palette) {
     case 'holo-globe': {
       const globe = new THREE.Group()
       globe.name = 'holoGlobe'
-      globe.position.set(0.95, 0.42, 0.34)
+      globe.position.set(0.95, 0.72, 0.34)
 
       const sphereGeo = new THREE.SphereGeometry(0.18, 16, 12)
       const sphereMat = new THREE.MeshPhysicalMaterial({

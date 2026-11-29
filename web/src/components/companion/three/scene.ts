@@ -2427,7 +2427,7 @@ export class SkynyScene {
         if (globe) {
           const appear = animate ? smoothstep(stateElapsed / 380) : 1
           popChild(globe, appear, 1.15)
-          globe.position.y = 0.42 + (animate ? Math.sin(elapsed * 2.2) * 0.035 : 0)
+          globe.position.y = 0.72 + (animate ? Math.sin(elapsed * 2.2) * 0.035 : 0)
           const core = globe.getObjectByName('globeCore')
           if (core) core.rotation.y = animate && this.idle ? elapsed * 1.1 : 0.4
           const orbit = globe.getObjectByName('globeOrbit')
