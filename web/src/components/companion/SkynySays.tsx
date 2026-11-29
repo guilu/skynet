@@ -4,6 +4,7 @@ import { Companion } from './Companion'
 import { useGesture, type Gesture } from './gesture'
 import { sayOnScouter } from './scouter'
 import type { CompanionState } from './state'
+import type { MicroType } from './three/Skyny3D'
 
 /**
  * Skyny reacciona a algo que acabas de hacer (aprobar, rechazar, publicar…): hace su gesto al
@@ -12,18 +13,20 @@ import type { CompanionState } from './state'
 export function SkynySays({
   text,
   gesture,
+  micro,
   state = 'calm',
   className,
 }: {
   text: string
   gesture: Gesture
+  micro?: MicroType
   state?: CompanionState
   className?: string
 }) {
   const [current, play] = useGesture()
   useEffect(() => play(gesture), [gesture, text, play])
   // Lo mismo sale en el scouter del Skyny flotante, si lo lleva puesto.
-  useEffect(() => sayOnScouter(text), [text])
+  useEffect(() => sayOnScouter(text, undefined, micro), [text, micro])
   return (
     <div className={cn('skyny-says', className)}>
       <Companion state={state} size={56} gesture={current} />

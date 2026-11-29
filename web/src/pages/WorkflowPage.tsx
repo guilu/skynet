@@ -248,6 +248,7 @@ function VersionPanel({
       {published === saved.id && (
         <SkynySays
           gesture="hop"
+          micro="celebrate"
           text={`¡Publicado! ${saved.key} v${saved.version} ya se puede lanzar.`}
         />
       )}
