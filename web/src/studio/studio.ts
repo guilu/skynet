@@ -123,6 +123,12 @@ document.body.innerHTML = `
           <button type="button" data-micro="shrug">Encogerse</button>
           <button type="button" data-micro="salute">Saludo</button>
           <button type="button" data-micro="focus">Enfocar</button>
+          <button type="button" data-micro="wave">Saludar</button>
+          <button type="button" data-micro="aha">¡Idea!</button>
+          <button type="button" data-micro="facepalm">¡Ay!</button>
+          <button type="button" data-micro="yawn">Bostezo</button>
+          <button type="button" data-micro="bow">Reverencia</button>
+          <button type="button" data-micro="shiver">Escalofrío</button>
         </div>
         <form class="st-group st-scouter" data-scouter aria-label="Texto del scouter">
           <textarea name="text" rows="2" maxlength="400" placeholder="Texto para el scouter (Intro envía, Mayús+Intro salto de línea)"></textarea>

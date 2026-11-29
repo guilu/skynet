@@ -35,6 +35,12 @@ export type MicroType =
   | 'shrug'
   | 'salute'
   | 'focus'
+  | 'wave'
+  | 'aha'
+  | 'facepalm'
+  | 'yawn'
+  | 'bow'
+  | 'shiver'
 
 /** Entrar o salir de escena volando; se repite cada vez que cambia `key`. */
 export interface StageMove {

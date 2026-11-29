@@ -473,6 +473,12 @@ export class SkynyScene {
       shrug: 900,
       salute: 800,
       focus: 880,
+      wave: 960,
+      aha: 760,
+      facepalm: 920,
+      yawn: 1180,
+      bow: 950,
+      shiver: 780,
     }
     this.microAnim = {
       type,
@@ -1040,6 +1046,28 @@ export class SkynyScene {
           microZ = microEnv * 0.16
           microPitch = microEnv * 0.14
           microSquash = -microEnv * 0.04
+        } else if (microType === 'wave') {
+          microRoll = microEnv * -0.14
+          microYaw = Math.sin(microT * Math.PI * 2) * 0.1
+          microBounce = Math.abs(Math.sin(microT * Math.PI * 2)) * 0.04
+        } else if (microType === 'aha') {
+          microBounce = Math.sin(clamp01(microT / 0.45) * Math.PI) * 0.16
+          microPitch = -microEnv * 0.12
+          microSquash = Math.sin(microT * Math.PI * 2) * (1 - microT) * 0.08
+        } else if (microType === 'facepalm') {
+          microPitch = microEnv * 0.12
+          microYaw = Math.sin(microT * Math.PI * 3.5) * (1 - microT) * 0.14
+        } else if (microType === 'yawn') {
+          microPitch = -microEnv * 0.18
+          microSquash = microEnv * 0.07
+          microBounce = microEnv * 0.05
+        } else if (microType === 'bow') {
+          microPitch = microEnv * 0.34
+          microBounce = -microEnv * 0.06
+        } else if (microType === 'shiver') {
+          microYaw = Math.sin(microT * Math.PI * 10) * (1 - microT) * 0.14
+          microRoll = Math.sin(microT * Math.PI * 9) * (1 - microT) * 0.08
+          microSquash = -microEnv * 0.06
         }
       }
     }
@@ -3293,6 +3321,37 @@ export class SkynyScene {
         targetR.z += microEnv * 0.14
         targetL.x += microEnv * 0.06
         targetR.x -= microEnv * 0.06
+      } else if (microType === 'wave') {
+        targetR.y += microEnv * 0.42
+        targetR.x += microEnv * 0.16 + Math.sin(microT * Math.PI * 6) * microEnv * 0.16
+        targetR.z += microEnv * 0.14
+      } else if (microType === 'aha') {
+        targetR.y += microEnv * 0.48
+        targetR.x -= microEnv * 0.08
+        targetR.z += microEnv * 0.18
+        targetL.y -= microEnv * 0.06
+      } else if (microType === 'facepalm') {
+        targetR.x -= microEnv * 0.44
+        targetR.y += microEnv * 0.28
+        targetR.z += microEnv * 0.38
+      } else if (microType === 'yawn') {
+        targetL.x -= microEnv * 0.18
+        targetR.x += microEnv * 0.18
+        targetL.y += microEnv * 0.26
+        targetR.y += microEnv * 0.26
+      } else if (microType === 'bow') {
+        targetL.x -= microEnv * 0.22
+        targetR.x += microEnv * 0.22
+        targetL.z -= microEnv * 0.14
+        targetR.z -= microEnv * 0.14
+      } else if (microType === 'shiver') {
+        const vib = Math.sin(microT * Math.PI * 10) * microEnv * 0.05
+        targetL.x += microEnv * 0.14 + vib
+        targetR.x -= microEnv * 0.14 - vib
+        targetL.y += microEnv * 0.08
+        targetR.y += microEnv * 0.08
+        targetL.z += microEnv * 0.12
+        targetR.z += microEnv * 0.12
       }
     }
 
@@ -3813,7 +3872,15 @@ export class SkynyScene {
                         ? 'wink'
                         : microType === 'focus'
                           ? 'bars'
-                          : null
+                          : microType === 'wave' || microType === 'bow'
+                            ? 'happy'
+                            : microType === 'aha'
+                              ? 'stars'
+                              : microType === 'facepalm' || microType === 'shiver'
+                                ? 'stress'
+                                : microType === 'yawn'
+                                  ? 'sleep'
+                                  : null
         : null
 
     const eyeMode = isDizzy
