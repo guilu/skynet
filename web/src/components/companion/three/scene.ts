@@ -2440,7 +2440,7 @@ export class SkynyScene {
         if (stack) {
           const appear = animate ? smoothstep(stateElapsed / 380) : 1
           popChild(stack, appear, 1.14)
-          stack.position.y = 0.28 + (animate ? Math.sin(elapsed * 2.0) * 0.025 : 0)
+          stack.position.y = 0.62 + (animate ? Math.sin(elapsed * 2.0) * 0.025 : 0)
           const cycle = animate && this.idle ? (stateElapsed % 3200) / 3200 : 0.8
           stack.rotation.y = cycle > 0.75 ? smoothstep((cycle - 0.75) / 0.25) * (Math.PI / 2) : 0.25
           for (let i = 0; i < 3; i++) {

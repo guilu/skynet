@@ -2581,7 +2581,7 @@ export function createAccessory(type, palette) {
     case 'build-stack': {
       const stack = new THREE.Group()
       stack.name = 'buildStack'
-      stack.position.set(0.95, 0.28, 0.32)
+      stack.position.set(0.95, 0.62, 0.32)
 
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(0.22, 0.24, 0.024, 6),
