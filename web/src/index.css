@@ -83,6 +83,9 @@
   --skyny-3d-readonly: #cbd5e1;
   --skyny-3d-swarm: #ddd6fe;
   --skyny-3d-checkpoint: #fef08a;
+  --skyny-3d-web-search: #bae6fd;
+  --skyny-3d-building: #a7f3d0;
+  --skyny-3d-encrypting: #fde68a;
   --skyny-3d-degraded: #fef08a;
   --skyny-3d-rate-limited: #fcd34d;
   --skyny-3d-benchmarking: #fef08a;
@@ -232,6 +235,9 @@
     --skyny-3d-readonly: #94a3b8;
     --skyny-3d-swarm: #c4b5fd;
     --skyny-3d-checkpoint: #fde047;
+    --skyny-3d-web-search: #7dd3fc;
+    --skyny-3d-building: #6ee7b7;
+    --skyny-3d-encrypting: #fcd34d;
     --skyny-3d-degraded: #fde047;
     --skyny-3d-rate-limited: #fcd34d;
     --skyny-3d-benchmarking: #fde047;
@@ -348,6 +354,9 @@
   --skyny-3d-readonly: #94a3b8;
   --skyny-3d-swarm: #c4b5fd;
   --skyny-3d-checkpoint: #fde047;
+  --skyny-3d-web-search: #7dd3fc;
+  --skyny-3d-building: #6ee7b7;
+  --skyny-3d-encrypting: #fcd34d;
   --skyny-3d-degraded: #fde047;
   --skyny-3d-rate-limited: #fcd34d;
   --skyny-3d-benchmarking: #fde047;

@@ -2529,6 +2529,158 @@ export function createAccessory(type, palette) {
       group.add(hg)
       break
     }
+    case 'holo-globe': {
+      const globe = new THREE.Group()
+      globe.name = 'holoGlobe'
+      globe.position.set(0.95, 0.42, 0.34)
+
+      const sphereGeo = new THREE.SphereGeometry(0.18, 16, 12)
+      const sphereMat = new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.35,
+        transparent: true,
+        opacity: 0.24,
+        roughness: 0.15,
+        depthWrite: false,
+      })
+      const core = new THREE.Group()
+      core.name = 'globeCore'
+      core.rotation.z = 0.32
+      const sphere = new THREE.Mesh(sphereGeo, sphereMat)
+      const wire = new THREE.LineSegments(
+        new THREE.WireframeGeometry(sphereGeo),
+        new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55 }),
+      )
+      const eqMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+      const eq = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.007, 8, 36), eqMat)
+      eq.rotation.x = Math.PI / 2
+      const mer = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.006, 8, 36), eqMat)
+      core.add(sphere, wire, eq, mer)
+      globe.add(core)
+
+      const orbit = new THREE.Group()
+      orbit.name = 'globeOrbit'
+      orbit.rotation.set(0.5, 0, -0.42)
+      const orbitRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.28, 0.007, 8, 44),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }),
+      )
+      orbitRing.rotation.x = Math.PI / 2
+      const sat = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.036, 0),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+      )
+      sat.position.set(0.28, 0, 0)
+      orbit.add(orbitRing, sat)
+      globe.add(orbit)
+
+      group.add(globe)
+      break
+    }
+    case 'build-stack': {
+      const stack = new THREE.Group()
+      stack.name = 'buildStack'
+      stack.position.set(0.95, 0.28, 0.32)
+
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.24, 0.024, 6),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x059669,
+          metalness: 0.4,
+          roughness: 0.3,
+        }),
+      )
+      base.position.y = -0.14
+      stack.add(base)
+
+      const blockColors = [0x34d399, 0x6ee7b7, 0xa7f3d0]
+      const blockGeo = new THREE.BoxGeometry(0.22, 0.072, 0.22)
+      const edgeGeo = new THREE.EdgesGeometry(blockGeo)
+      for (let i = 0; i < 3; i++) {
+        const block = new THREE.Group()
+        block.name = `buildBlock${i}`
+        const mesh = new THREE.Mesh(
+          blockGeo,
+          new THREE.MeshPhysicalMaterial({
+            color: blockColors[i],
+            emissive: 0x059669,
+            emissiveIntensity: 0.25,
+            roughness: 0.28,
+            metalness: 0.15,
+            clearcoat: 0.5,
+          }),
+        )
+        const edges = new THREE.LineSegments(
+          edgeGeo,
+          new THREE.LineBasicMaterial({ color: 0xecfdf5, transparent: true, opacity: 0.8 }),
+        )
+        block.add(mesh, edges)
+        block.position.y = -0.09 + i * 0.08
+        stack.add(block)
+      }
+
+      group.add(stack)
+      break
+    }
+    case 'padlock-3d': {
+      const lock = new THREE.Group()
+      lock.name = 'padlock3d'
+      lock.position.set(0.94, 0.3, 0.35)
+
+      const goldMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf59e0b,
+        metalness: 0.55,
+        roughness: 0.24,
+        clearcoat: 0.5,
+      })
+      const steelMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe2e8f0,
+        metalness: 0.75,
+        roughness: 0.2,
+      })
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.11), goldMat)
+      body.position.y = -0.06
+      const keyhole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.022, 0.014, 0.03, 12),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a }),
+      )
+      keyhole.rotation.x = Math.PI / 2
+      keyhole.position.set(0, -0.055, 0.055)
+      lock.add(body, keyhole)
+
+      const shackle = new THREE.Group()
+      shackle.name = 'lockShackle'
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.02, 12, 24, Math.PI), steelMat)
+      arc.position.y = 0.08
+      const legGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.09, 10)
+      const legL = new THREE.Mesh(legGeo, steelMat)
+      legL.position.set(-0.08, 0.04, 0)
+      const legR = new THREE.Mesh(legGeo, steelMat)
+      legR.position.set(0.08, 0.04, 0)
+      shackle.add(arc, legL, legR)
+      lock.add(shackle)
+
+      const ringGroup = new THREE.Group()
+      ringGroup.name = 'lockRing'
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.25, 0.007, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 }),
+      )
+      ringGroup.add(ring)
+      const nodeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2
+        const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), nodeMat)
+        node.position.set(Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0)
+        ringGroup.add(node)
+      }
+      lock.add(ringGroup)
+
+      group.add(lock)
+      break
+    }
   }
   return group
 }
