@@ -2463,7 +2463,7 @@ export class SkynyScene {
         if (lock) {
           const appear = animate ? smoothstep(stateElapsed / 380) : 1
           popChild(lock, appear, 1.15)
-          lock.position.y = 0.62 + (animate ? Math.sin(elapsed * 2.2) * 0.03 : 0)
+          lock.position.y = 0.78 + (animate ? Math.sin(elapsed * 2.2) * 0.03 : 0)
           const cycle = animate && this.idle ? (stateElapsed % 3400) / 3400 : 0.9
           const closed = cycle > 0.65 ? smoothstep((cycle - 0.65) / 0.14) : 0
           const shackle = lock.getObjectByName('lockShackle')

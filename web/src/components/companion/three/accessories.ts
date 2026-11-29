@@ -2626,7 +2626,7 @@ export function createAccessory(type, palette) {
     case 'padlock-3d': {
       const lock = new THREE.Group()
       lock.name = 'padlock3d'
-      lock.position.set(0.94, 0.62, 0.35)
+      lock.position.set(0.94, 0.78, 0.35)
 
       const goldMat = new THREE.MeshPhysicalMaterial({
         color: 0xf59e0b,
