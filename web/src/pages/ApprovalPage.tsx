@@ -327,11 +327,20 @@ function Grants({ evidence }: { evidence: ApprovalEvidence }) {
 }
 
 /** Cómo reacciona Skyny a cada decisión: salta al aprobar y asiente serio al resto. */
-const DECISION_REACTION: Record<ApprovalAction, { text: string; gesture: 'hop' | 'nod' }> = {
-  APPROVE: { text: '¡Gracias! Sigo con ello.', gesture: 'hop' },
-  REJECT: { text: 'Entendido: lo paro aquí.', gesture: 'nod' },
-  REQUEST_CHANGES: { text: 'Vale: le paso tus cambios a la fase que corrige.', gesture: 'nod' },
-  COMMENT: { text: 'Anotado.', gesture: 'nod' },
+import type { MicroType } from '../components/companion/three/Skyny3D'
+
+const DECISION_REACTION: Record<
+  ApprovalAction,
+  { text: string; gesture: 'hop' | 'nod'; micro: MicroType }
+> = {
+  APPROVE: { text: '¡Gracias! Sigo con ello.', gesture: 'hop', micro: 'celebrate' },
+  REJECT: { text: 'Entendido: lo paro aquí.', gesture: 'nod', micro: 'facepalm' },
+  REQUEST_CHANGES: {
+    text: 'Vale: le paso tus cambios a la fase que corrige.',
+    gesture: 'nod',
+    micro: 'nod',
+  },
+  COMMENT: { text: 'Anotado.', gesture: 'nod', micro: 'nod' },
 }
 
 /** La PR que se fusiona al aprobar (EN-C): el commit que se aprueba y su CI, check a check. */
