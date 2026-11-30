@@ -473,6 +473,12 @@ export class SkynyScene {
       shrug: 900,
       salute: 800,
       focus: 880,
+      wave: 960,
+      aha: 760,
+      facepalm: 920,
+      yawn: 1180,
+      bow: 950,
+      shiver: 780,
     }
     this.microAnim = {
       type,
@@ -1040,6 +1046,28 @@ export class SkynyScene {
           microZ = microEnv * 0.16
           microPitch = microEnv * 0.14
           microSquash = -microEnv * 0.04
+        } else if (microType === 'wave') {
+          microRoll = microEnv * -0.14
+          microYaw = Math.sin(microT * Math.PI * 2) * 0.1
+          microBounce = Math.abs(Math.sin(microT * Math.PI * 2)) * 0.04
+        } else if (microType === 'aha') {
+          microBounce = Math.sin(clamp01(microT / 0.45) * Math.PI) * 0.16
+          microPitch = -microEnv * 0.12
+          microSquash = Math.sin(microT * Math.PI * 2) * (1 - microT) * 0.08
+        } else if (microType === 'facepalm') {
+          microPitch = microEnv * 0.12
+          microYaw = Math.sin(microT * Math.PI * 3.5) * (1 - microT) * 0.14
+        } else if (microType === 'yawn') {
+          microPitch = -microEnv * 0.18
+          microSquash = microEnv * 0.07
+          microBounce = microEnv * 0.05
+        } else if (microType === 'bow') {
+          microPitch = microEnv * 0.34
+          microBounce = -microEnv * 0.06
+        } else if (microType === 'shiver') {
+          microYaw = Math.sin(microT * Math.PI * 10) * (1 - microT) * 0.14
+          microRoll = Math.sin(microT * Math.PI * 9) * (1 - microT) * 0.08
+          microSquash = -microEnv * 0.06
         }
       }
     }
@@ -2422,6 +2450,64 @@ export class SkynyScene {
         }
         break
       }
+      case 'web-search': {
+        const globe = this.accessory.getObjectByName('holoGlobe')
+        if (globe) {
+          const appear = animate ? smoothstep(stateElapsed / 380) : 1
+          popChild(globe, appear, 1.15)
+          globe.position.y = 0.72 + (animate ? Math.sin(elapsed * 2.2) * 0.035 : 0)
+          const core = globe.getObjectByName('globeCore')
+          if (core) core.rotation.y = animate && this.idle ? elapsed * 1.1 : 0.4
+          const orbit = globe.getObjectByName('globeOrbit')
+          if (orbit) orbit.rotation.y = animate && this.idle ? -elapsed * 2.4 : 0.3
+        }
+        break
+      }
+      case 'building': {
+        const stack = this.accessory.getObjectByName('buildStack')
+        if (stack) {
+          const appear = animate ? smoothstep(stateElapsed / 380) : 1
+          popChild(stack, appear, 1.14)
+          stack.position.y = 0.62 + (animate ? Math.sin(elapsed * 2.0) * 0.025 : 0)
+          const cycle = animate && this.idle ? (stateElapsed % 3200) / 3200 : 0.8
+          stack.rotation.y = cycle > 0.75 ? smoothstep((cycle - 0.75) / 0.25) * (Math.PI / 2) : 0.25
+          for (let i = 0; i < 3; i++) {
+            const block = stack.getObjectByName(`buildBlock${i}`)
+            if (block) {
+              const start = i * 0.22
+              const t = clamp01((cycle - start) / 0.2)
+              const drop = smoothstep(t)
+              const targetY = -0.09 + i * 0.08
+              block.position.y = targetY + (1 - drop) * 0.34
+              const s = t > 0 ? 0.4 + 0.6 * drop : 0.001
+              block.scale.setScalar(s)
+            }
+          }
+        }
+        break
+      }
+      case 'encrypting': {
+        const lock = this.accessory.getObjectByName('padlock3d')
+        if (lock) {
+          const appear = animate ? smoothstep(stateElapsed / 380) : 1
+          popChild(lock, appear, 1.15)
+          lock.position.y = 0.78 + (animate ? Math.sin(elapsed * 2.2) * 0.03 : 0)
+          const cycle = animate && this.idle ? (stateElapsed % 3400) / 3400 : 0.9
+          const closed = cycle > 0.65 ? smoothstep((cycle - 0.65) / 0.14) : 0
+          const shackle = lock.getObjectByName('lockShackle')
+          if (shackle) {
+            shackle.position.y = (1 - closed) * 0.11 - 0.025
+          }
+          const ring = lock.getObjectByName('lockRing')
+          if (ring) {
+            ring.rotation.z = animate && this.idle && cycle <= 0.78 ? elapsed * 3.2 : 0
+            ring.scale.setScalar(
+              cycle > 0.78 ? 1 + Math.sin(((cycle - 0.78) / 0.22) * Math.PI) * 0.14 : 1,
+            )
+          }
+        }
+        break
+      }
     }
 
     // Movimiento horizontal y profundidad
@@ -2969,6 +3055,12 @@ export class SkynyScene {
       const lift = animate ? easeOutCubic(clamp01(stateElapsed / 380)) : 1
       const floatY = animate ? Math.sin(elapsed * 2.4) * 0.055 : 0
       targetR.set(0.86, 0.26 * lift - 0.12 * (1 - lift) + floatY, 0.42)
+    } else if (
+      (state === 'web-search' || state === 'building' || state === 'encrypting') &&
+      animate
+    ) {
+      const floatY = Math.sin(elapsed * 2.2) * 0.04
+      targetR.set(0.84, 0.02 + floatY, 0.44)
     } else if (state === 'swarm' && animate) {
       const sway = Math.sin(elapsed * 2.2) * 0.06
       targetL.set(-0.82, 0.08 + sway, 0.36)
@@ -3229,6 +3321,37 @@ export class SkynyScene {
         targetR.z += microEnv * 0.14
         targetL.x += microEnv * 0.06
         targetR.x -= microEnv * 0.06
+      } else if (microType === 'wave') {
+        targetR.y += microEnv * 0.42
+        targetR.x += microEnv * 0.16 + Math.sin(microT * Math.PI * 6) * microEnv * 0.16
+        targetR.z += microEnv * 0.14
+      } else if (microType === 'aha') {
+        targetR.y += microEnv * 0.48
+        targetR.x -= microEnv * 0.08
+        targetR.z += microEnv * 0.18
+        targetL.y -= microEnv * 0.06
+      } else if (microType === 'facepalm') {
+        targetR.x -= microEnv * 0.44
+        targetR.y += microEnv * 0.28
+        targetR.z += microEnv * 0.38
+      } else if (microType === 'yawn') {
+        targetL.x -= microEnv * 0.18
+        targetR.x += microEnv * 0.18
+        targetL.y += microEnv * 0.26
+        targetR.y += microEnv * 0.26
+      } else if (microType === 'bow') {
+        targetL.x -= microEnv * 0.22
+        targetR.x += microEnv * 0.22
+        targetL.z -= microEnv * 0.14
+        targetR.z -= microEnv * 0.14
+      } else if (microType === 'shiver') {
+        const vib = Math.sin(microT * Math.PI * 10) * microEnv * 0.05
+        targetL.x += microEnv * 0.14 + vib
+        targetR.x -= microEnv * 0.14 - vib
+        targetL.y += microEnv * 0.08
+        targetR.y += microEnv * 0.08
+        targetL.z += microEnv * 0.12
+        targetR.z += microEnv * 0.12
       }
     }
 
@@ -3749,7 +3872,15 @@ export class SkynyScene {
                         ? 'wink'
                         : microType === 'focus'
                           ? 'bars'
-                          : null
+                          : microType === 'wave' || microType === 'bow'
+                            ? 'happy'
+                            : microType === 'aha'
+                              ? 'stars'
+                              : microType === 'facepalm' || microType === 'shiver'
+                                ? 'stress'
+                                : microType === 'yawn'
+                                  ? 'sleep'
+                                  : null
         : null
 
     const eyeMode = isDizzy

@@ -149,6 +149,22 @@ export const skynySound = {
       tone(880, 988, 0.09, 'sine', 0.055, 0.08)
     } else if (type === 'focus') {
       tone(320, 520, 0.14, 'sine', 0.05)
+    } else if (type === 'wave') {
+      tone(587, 784, 0.09, 'sine', 0.06)
+      tone(659, 880, 0.1, 'sine', 0.05, 0.12)
+    } else if (type === 'aha') {
+      tone(523, 1046, 0.12, 'triangle', 0.075)
+    } else if (type === 'facepalm') {
+      tone(300, 170, 0.18, 'triangle', 0.055)
+    } else if (type === 'yawn') {
+      tone(420, 220, 0.45, 'sine', 0.045)
+    } else if (type === 'bow') {
+      tone(440, 554, 0.12, 'sine', 0.05)
+      tone(554, 659, 0.12, 'sine', 0.045, 0.11)
+    } else if (type === 'shiver') {
+      tone(280, 310, 0.06, 'sawtooth', 0.03)
+      tone(310, 270, 0.06, 'sawtooth', 0.03, 0.07)
+      tone(270, 300, 0.06, 'sawtooth', 0.03, 0.14)
     }
   },
   thruster(mode: 'enter' | 'exit') {

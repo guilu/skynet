@@ -118,6 +118,24 @@ export const STATES_META = [
     when: 'Guardando una instantánea del estado antes de una operación crítica.',
   },
   {
+    state: 'web-search',
+    category: 'agentic',
+    label: 'Investigando en la Web',
+    when: 'Consultando documentación externa o navegando páginas web en busca de respuestas.',
+  },
+  {
+    state: 'building',
+    category: 'sdlc',
+    label: 'Compilando',
+    when: 'Compilando el proyecto o empaquetando artefactos antes de probar o desplegar.',
+  },
+  {
+    state: 'encrypting',
+    category: 'security',
+    label: 'Cifrando',
+    when: 'Firmando commits o protegiendo credenciales y secretos del entorno.',
+  },
+  {
     state: 'rate-limited',
     category: 'devops',
     label: 'Cooldown',
@@ -395,6 +413,9 @@ export const STATE_CONFIG: Record<SkynyState, StateLook> = {
   readonly: { eyes: 'shield-eyes', accessory: 'pause', entry: true, eyeColor: '#94a3b8' },
   swarm: { eyes: 'nodes', accessory: 'swarm-hive', entry: true, eyeColor: '#c4b5fd' },
   checkpoint: { eyes: 'reticle', accessory: 'hourglass-3d', entry: true, eyeColor: '#fde047' },
+  'web-search': { eyes: 'reticle', accessory: 'holo-globe', entry: true, eyeColor: '#38bdf8' },
+  building: { eyes: 'code-eyes', accessory: 'build-stack', entry: true, eyeColor: '#6ee7b7' },
+  encrypting: { eyes: 'shield-eyes', accessory: 'padlock-3d', entry: true, eyeColor: '#fde047' },
 }
 
 /** Letrero de cada estado al llegar. */
@@ -449,6 +470,9 @@ export const LED_MESSAGES: Record<SkynyState, string> = {
   readonly: 'SOLO LECTURA',
   swarm: 'ENJAMBRE',
   checkpoint: 'CHECKPOINT',
+  'web-search': 'BUSCANDO WEB',
+  building: 'COMPILANDO',
+  encrypting: 'CIFRANDO',
 }
 
 /** Letreros cortos (Skyny pequeño). */
@@ -489,6 +513,9 @@ export const LED_COMPACT: Partial<Record<SkynyState, string>> = {
   readonly: 'LECTURA',
   swarm: 'SWARM',
   checkpoint: 'SAVE',
+  'web-search': 'WEB',
+  building: 'BUILD',
+  encrypting: 'LOCK',
 }
 
 // =========================================================================
