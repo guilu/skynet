@@ -3,25 +3,25 @@
 // en pantalla; los que llegan mientras, se juntan en el último. Lo urgente (te necesita, falla,
 // se corta) entra enseguida.
 import { useEffect, useState } from 'react'
-import type { CompanionState } from './state'
+import type { SkynyState } from './three/states'
 
 /** Lo mínimo que se queda Skyny en un estado antes de pasar al siguiente. */
 export const DWELL_MS = 1200
 
 /** Estados que no esperan: los que piden tu atención o cierran la ejecución. */
-const URGENT: CompanionState[] = ['waiting', 'error', 'offline', 'cancelled']
+const URGENT: SkynyState[] = ['waiting', 'waiting-review', 'error', 'offline', 'cancelled']
 
 /**
  * Qué enseñar ahora: `shown` (desde `since`) o `target`. Devuelve el estado y, si hay que
  * esperar para cambiar, cuántos ms faltan.
  */
-export function settle(
-  shown: CompanionState,
+export function settle<T extends SkynyState>(
+  shown: T,
   since: number,
-  target: CompanionState,
+  target: T,
   now: number,
   dwell = DWELL_MS,
-): { state: CompanionState; wait: number } {
+): { state: T; wait: number } {
   if (target === shown) return { state: shown, wait: 0 }
   const left = since + dwell - now
   if (left <= 0 || URGENT.includes(target)) return { state: target, wait: 0 }
@@ -29,8 +29,8 @@ export function settle(
 }
 
 /** El estado que enseña Skyny para `target`, con la permanencia mínima de `settle`. */
-export function useSettledState(target: CompanionState, dwell = DWELL_MS): CompanionState {
-  const [shown, setShown] = useState({ state: target, since: 0 })
+export function useSettledState<T extends SkynyState>(target: T, dwell = DWELL_MS): T {
+  const [shown, setShown] = useState<{ state: T; since: number }>({ state: target, since: 0 })
   useEffect(() => {
     const step = () => {
       const now = performance.now()

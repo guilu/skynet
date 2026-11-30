@@ -5,7 +5,7 @@ import { Companion } from './Companion'
 import type { Gesture } from './gesture'
 import { bandText } from './peek'
 import type { PulseType } from './pulse'
-import { runLive } from './runLive'
+import { runLive, richRunState } from './runLive'
 import { SkynyLive } from './SkynyLive'
 import { runExpression } from './state'
 
@@ -37,14 +37,16 @@ export function RunBand({
   const { title, sub } = bandText(run, stages, now)
   const done = isTerminal(run.status)
   const { progress, message } = runLive(run, stages)
+  const liveState = richRunState(state, run, stages)
   return (
     <section className="card run-band" data-state={state} aria-label="Qué pasa ahora">
       <SkynyLive
-        state={state}
+        state={liveState}
         size={SIZE_3D}
         progress={progress}
         message={message}
         pulse={done ? null : pulse}
+        micro={done && gesture === 'hop' ? { type: 'celebrate', key: 1 } : null}
         fallback={
           <Companion state={state} size={SIZE_2D} still={done && !gesture} gesture={gesture} />
         }
