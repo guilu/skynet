@@ -18,6 +18,8 @@ export interface CompanionPrefs {
   back: string
   /** Skyny 3D flotando por encima de la web. */
   floating: boolean
+  /** Modo paseo: con todo tranquilo, el Skyny flotante va enseñando sus estados. */
+  tour: boolean
   /** Sonidos de Skyny 3D (al tocarlo, al entrar y salir, en los pulsos y en el scouter). */
   sound: boolean
   /** Dónde lo dejaste, en fracciones del sitio libre de la pantalla (1, 1: abajo a la derecha). */
@@ -36,6 +38,7 @@ export const DEFAULT_PREFS: CompanionPrefs = {
   face: '',
   back: '',
   floating: true,
+  tour: true,
   sound: true,
   floatAt: { x: 1, y: 1 },
   mutedUntil: null,
