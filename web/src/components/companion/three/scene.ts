@@ -2240,24 +2240,53 @@ export class SkynyScene {
           c.position.x = -1.35 - idx * 0.1 - 0.18 * streakPulse * env
         })
         break
-      case 'thinking':
-        accChildren.forEach((c, idx) => {
-          const entryT = smoothstep((stateElapsed - idx * 230) / 280)
-          const phase = elapsed * 2.1 - idx * 0.9
-          const floatY = loopFade * Math.sin(phase) * 0.045
-          const floatX = loopFade * Math.cos(phase * 0.85) * 0.015
-          const pulse = 1 + loopFade * Math.sin(phase) * 0.06
-          popChild(c, entryT, pulse)
-          const baseXs = [0.72, 0.88, 1.12]
-          const baseYs = [0.72, 0.98, 1.34]
-          c.position.x = baseXs[idx] + floatX
-          c.position.y = baseYs[idx] + floatY
-          if (idx === 2) {
-            c.material.emissiveIntensity =
-              0.48 + 0.45 * loopFade * (0.5 + 0.5 * Math.sin(elapsed * 2.4))
-          }
+      case 'thinking': {
+        // Burbujas que nacen junto a la cabeza y suben en espiral, creciendo y desvaneciéndose.
+        const entry = animate ? smoothstep(stateElapsed / 600) : 1
+        const flow = animate && this.idle ? 1 : 0
+        const bubbles = this.accessory.getObjectByName('thoughtBubbles')
+        bubbles?.children.forEach((b, idx) => {
+          const t = flow ? (elapsed * 0.3 + b.userData.phase) % 1 : ([0.3, 0.55, 0.8][idx] ?? 1)
+          const rise = smoothstep(t)
+          const angle = t * Math.PI * 2.4 * b.userData.swirl + idx
+          const radius = 0.04 + 0.2 * rise
+          b.position.set(
+            0.62 + 0.38 * rise + Math.cos(angle) * radius,
+            0.66 + 0.55 * t,
+            0.2 + Math.sin(angle) * radius * 0.7,
+          )
+          const fade = smoothstep(t / 0.12) * (1 - smoothstep((t - 0.72) / 0.28))
+          const size = (0.035 + 0.085 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5)) * entry
+          b.scale.setScalar(Math.max(1e-4, size * (0.35 + 0.65 * fade)))
+          b.material.opacity = fade * 0.95
         })
+        // De vez en cuando, la idea: una bombilla que aparece, se enciende con un destello y estalla.
+        const bulb = this.accessory.getObjectByName('thoughtBulb')
+        if (bulb) {
+          const cycle = flow ? Math.max(0, stateElapsed - 1800) % 7000 : 0
+          const grow = flow ? smoothstep(cycle / 320) : 0
+          const lit = smoothstep((cycle - 450) / 350)
+          const burst = smoothstep((cycle - 2300) / 380)
+          const shown = grow * (1 - burst)
+          bulb.scale.setScalar(
+            Math.max(1e-4, shown * (1 + 0.35 * burst + 0.06 * Math.sin(elapsed * 9) * lit)),
+          )
+          bulb.position.y = 1.32 + 0.04 * Math.sin(elapsed * 2.2)
+          bulb.rotation.z = 0.12 * Math.sin(elapsed * 1.7)
+          const glass = bulb.getObjectByName('bulbGlass')
+          if (glass) {
+            glass.material.emissiveIntensity = 0.1 + 1.4 * lit
+            glass.material.opacity = 1 - burst
+          }
+          const flash = bulb.getObjectByName('bulbFlash')
+          if (flash) {
+            const ping = smoothstep((cycle - 450) / 200) * (1 - smoothstep((cycle - 650) / 650))
+            flash.scale.setScalar(1 + 0.9 * smoothstep((cycle - 450) / 850))
+            flash.material.opacity = ping * 0.85
+          }
+        }
         break
+      }
       case 'coding': {
         const kb = this.accessory.getObjectByName('holoKeyboard')
         if (kb) {
@@ -2747,7 +2776,10 @@ export class SkynyScene {
     const pokeSpinYaw = pokeEnv > 0 && this.pokeCount === 0 ? smoothstep(pokeT) * Math.PI * 2 : 0
     const exitTurnYaw = exitT > 0 ? smoothstep(clamp01((exitT - 0.24) / 0.28)) * Math.PI : 0
     const dizzyYaw = dizzyEnv * Math.sin(elapsed * 11) * 0.34
+    // Pensando: se balancea despacio, como quien le da vueltas a algo.
+    const thinkYaw = state === 'thinking' ? Math.sin(elapsed * 0.9) * 0.12 * loopFade : 0
     const extraYaw =
+      thinkYaw +
       degradedYaw +
       handoverYaw +
       throttledYaw +
@@ -3818,10 +3850,32 @@ export class SkynyScene {
         this.state === 'calm' && !this.pose ? [Math.round(17 * g), Math.round(-11 * g)] : [0, 0]
       autoBlink = mod >= 4900 && mod < 5040
     } else if (this.state === 'thinking' && canMove && this.gestureAt === null) {
-      const mod = Math.max(0, now - this.stateAt - 1450) % 9000
-      const g =
-        mod >= 1800 && mod < 5000 ? Math.pow(Math.sin((Math.PI * (mod - 1800)) / 3200), 2) : 0
-      autoOff = [Math.round(-18 * g) || 0, Math.round(10 * g * Math.sin(mod / 390)) || 0]
+      // Repasa ideas con la mirada: salta de un punto a otro (arriba, a los lados) y se queda un
+      // momento en cada uno; justo cuando se enciende la bombilla, mira hacia ella.
+      const LOOKS = [
+        [-18, -12],
+        [14, -16],
+        [-6, -20],
+        [20, -6],
+        [-14, -4],
+      ]
+      const since = Math.max(0, now - this.stateAt - 1100)
+      const step = Math.floor(since / 1150)
+      const into = (since % 1150) / 1150
+      const from = LOOKS[(step + LOOKS.length - 1) % LOOKS.length]
+      const to = LOOKS[step % LOOKS.length]
+      const k = smoothstep(into / 0.22)
+      const idea = since + 1100 - 1800
+      const bulbLook =
+        idea > 0 && idea % 7000 > 350 && idea % 7000 < 2300
+          ? smoothstep(((idea % 7000) - 350) / 250)
+          : 0
+      const x = from[0] + (to[0] - from[0]) * k
+      const y = from[1] + (to[1] - from[1]) * k
+      autoOff = [
+        Math.round(x + (22 - x) * bulbLook) || 0,
+        Math.round(y + (-22 - y) * bulbLook) || 0,
+      ]
     }
     if (microType === 'glance' && microEnv > 0) {
       autoOff = [Math.round(Math.sin(microT * Math.PI * 2) * 24), 0]
