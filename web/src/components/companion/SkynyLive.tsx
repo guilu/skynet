@@ -2,10 +2,10 @@ import { Suspense, useState, type ReactNode } from 'react'
 import { Skyny3D } from './load3d'
 import { can3D } from './look'
 import { useSettledState } from './settle'
-import type { CompanionState } from './state'
 import { SkynySlot } from './SkynySlot'
 import type { PulseType } from './pulse'
-import type { LiveInfo, StageMove } from './three/Skyny3D'
+import type { LiveInfo, MicroType, StageMove } from './three/Skyny3D'
+import type { SkynyState } from './three/states'
 
 /** Por debajo de este tamaño, letreros cortos («IDEA» en vez de «PENSANDO...»). */
 const COMPACT_BELOW = 160
@@ -21,16 +21,19 @@ export function SkynyLive({
   fallback,
   interactive = false,
   pulse,
+  micro,
   stage,
   ...live
 }: LiveInfo & {
-  state: CompanionState
+  state: SkynyState
   size: number
   fallback: ReactNode
   /** Se puede tocar (¡boop!) y girar arrastrando, como en el login. */
   interactive?: boolean
   /** Reacción a un evento en vivo (`usePulse`). */
   pulse?: { type: PulseType; key: number } | null
+  /** Microexpresión puntual (`wave`, `celebrate`…). */
+  micro?: { type: MicroType; key: number } | null
   /** Entra o sale de escena volando (la cortina del chat). */
   stage?: StageMove | null
 }) {
@@ -45,6 +48,7 @@ export function SkynyLive({
         live={{ compact: size < COMPACT_BELOW, ...live }}
         interactive={interactive}
         pulse={pulse}
+        micro={micro}
         stage={stage}
         onFail={() => setThree(false)}
       />

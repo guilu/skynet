@@ -277,6 +277,13 @@ export function ChatCurtain({
               size={size}
               message={talking ? CHAT_LED[expression] : undefined}
               pulse={talking ? pulse : null}
+              micro={
+                pulse?.type === 'gate_passed'
+                  ? { type: 'celebrate', key: pulse.key }
+                  : stage?.mode === 'enter'
+                    ? { type: 'wave', key: stage.key }
+                    : null
+              }
               stage={stage}
               interactive
               fallback={

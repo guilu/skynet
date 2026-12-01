@@ -10,7 +10,7 @@ import { useSettledState } from './settle'
 import { FLOAT_ENTER_MS, FLOAT_EXIT_MS } from '../chat/curtainSequence'
 import { floatBox, floatGesture, floatPos, orbitAfter, type FloatGesture } from './float'
 import { takeQuip } from './gesture'
-import { sayOnScouter, useScouterText } from './scouter'
+import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { useStateTour } from './tour'
 import type { MicroType } from './three/Skyny3D'
 
@@ -126,7 +126,38 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
   )
   const [boop, setBoop] = useState(0)
   const [micro, setMicro] = useState<{ type: MicroType; key: number } | null>(null)
+  const extMicro = useSkynyMicro()
   const react = (type: MicroType) => setMicro((m) => ({ type, key: (m?.key ?? 0) + 1 }))
+  // Si llega una microexpresión externa desde otra página (p. ej. aprobar), la reproducimos.
+  const [lastExtKey, setLastExtKey] = useState(0)
+  if (extMicro && extMicro.key !== lastExtKey) {
+    setLastExtKey(extMicro.key)
+    setMicro((m) => ({ type: extMicro.type, key: (m?.key ?? 0) + 1 }))
+  }
+
+  // Saluda al volver a la pestaña tras más de un minuto fuera.
+  useEffect(() => {
+    let hiddenAt = 0
+    const onVis = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now()
+      } else if (hiddenAt && Date.now() - hiddenAt >= 60_000 && !away) {
+        setMicro((m) => ({ type: 'wave', key: (m?.key ?? 0) + 1 }))
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [away])
+
+  // Bosteza suavemente de vez en cuando si lleva rato en reposo (no mientras da el paseo).
+  const touring = tour !== null
+  useEffect(() => {
+    if (state !== 'calm' || away || touring) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setMicro((m) => ({ type: 'yawn', key: (m?.key ?? 0) + 1 }))
+    }, 45_000)
+    return () => window.clearInterval(timer)
+  }, [state, away, touring])
 
   if (!prefs.floating || !three || !mounted) return null
 
