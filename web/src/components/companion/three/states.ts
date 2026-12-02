@@ -383,7 +383,7 @@ export const STATE_CONFIG: Record<SkynyState, StateLook> = {
   'no-results': { eyes: 'empty-search', accessory: 'empty-box', entry: true, eyeColor: '#bae6fd' },
   calm: { eyes: 'pills', accessory: 'sparks', entry: false },
   ready: { eyes: 'pills', accessory: 'queue', entry: false },
-  thinking: { eyes: 'wink', accessory: 'bubbles', entry: true },
+  thinking: { eyes: 'wink', accessory: 'thought-stream', entry: true },
   planning: { eyes: 'nodes', accessory: 'dag', entry: true, eyeColor: '#a5b4fc' },
   coding: { eyes: 'code-eyes', accessory: 'keyboard', entry: true, eyeColor: '#5eead4' },
   testing: { eyes: 'check-eyes', accessory: 'test-tubes', entry: true, eyeColor: '#a3e635' },

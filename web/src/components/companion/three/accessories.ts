@@ -1421,6 +1421,60 @@ export function createAccessory(type, palette) {
       }
       break
     }
+    case 'thought-stream': {
+      // Pensando: un chorro de burbujas que suben en espiral desde la cabeza y, de vez en cuando,
+      // una bombilla que se enciende y hace «pop». La animación está en scene.ts.
+      group.name = 'thoughtStream'
+      const bubbles = new THREE.Group()
+      bubbles.name = 'thoughtBubbles'
+      // Pocas y repartidas para que se vean separadas al subir.
+      for (let i = 0; i < 4; i++) {
+        const mat = plasticMat(palette.body)
+        mat.roughness = 0.1
+        mat.clearcoat = 0.9
+        mat.transparent = true
+        const b = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 20), mat)
+        b.userData = { phase: i / 4, swirl: (i % 2 ? 1 : -1) * (0.8 + (i % 3) * 0.2) }
+        b.scale.setScalar(1e-4)
+        bubbles.add(b)
+      }
+      group.add(bubbles)
+
+      const bulb = new THREE.Group()
+      bulb.name = 'thoughtBulb'
+      const glass = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 28, 28),
+        new THREE.MeshStandardMaterial({
+          color: 0xffe9a8,
+          emissive: 0xffa125,
+          emissiveIntensity: 0.1,
+          roughness: 0.22,
+          transparent: true,
+        }),
+      )
+      glass.name = 'bulbGlass'
+      const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.06, 0.1, 20),
+        plasticMat(0xcbd5e1),
+      )
+      neck.position.y = -0.17
+      const flash = new THREE.Mesh(
+        new THREE.RingGeometry(0.2, 0.24, 40),
+        new THREE.MeshBasicMaterial({
+          color: 0xffd779,
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      )
+      flash.name = 'bulbFlash'
+      bulb.add(glass, neck, flash)
+      bulb.position.set(1.12, 1.32, 0.2)
+      bulb.scale.setScalar(1e-4)
+      group.add(bulb)
+      break
+    }
     case 'bubbles': {
       const mat = plasticMat(palette.body)
       mat.roughness = 0.1
