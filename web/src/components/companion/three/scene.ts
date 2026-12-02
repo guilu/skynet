@@ -2246,17 +2246,17 @@ export class SkynyScene {
         const flow = animate && this.idle ? 1 : 0
         const bubbles = this.accessory.getObjectByName('thoughtBubbles')
         bubbles?.children.forEach((b, idx) => {
-          const t = flow ? (elapsed * 0.3 + b.userData.phase) % 1 : ([0.3, 0.55, 0.8][idx] ?? 1)
+          const t = flow ? (elapsed * 0.3 + b.userData.phase) % 1 : ([0.2, 0.5, 0.8][idx] ?? 1)
           const rise = smoothstep(t)
           const angle = t * Math.PI * 2.4 * b.userData.swirl + idx
-          const radius = 0.04 + 0.2 * rise
+          const radius = 0.03 + 0.12 * rise
           b.position.set(
             0.62 + 0.38 * rise + Math.cos(angle) * radius,
-            0.66 + 0.55 * t,
+            0.6 + 0.72 * t,
             0.2 + Math.sin(angle) * radius * 0.7,
           )
           const fade = smoothstep(t / 0.12) * (1 - smoothstep((t - 0.72) / 0.28))
-          const size = (0.035 + 0.085 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5)) * entry
+          const size = (0.03 + 0.065 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5)) * entry
           b.scale.setScalar(Math.max(1e-4, size * (0.35 + 0.65 * fade)))
           b.material.opacity = fade * 0.95
         })

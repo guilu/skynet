@@ -1427,13 +1427,14 @@ export function createAccessory(type, palette) {
       group.name = 'thoughtStream'
       const bubbles = new THREE.Group()
       bubbles.name = 'thoughtBubbles'
-      for (let i = 0; i < 7; i++) {
+      // Pocas y repartidas para que se vean separadas al subir.
+      for (let i = 0; i < 4; i++) {
         const mat = plasticMat(palette.body)
         mat.roughness = 0.1
         mat.clearcoat = 0.9
         mat.transparent = true
         const b = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 20), mat)
-        b.userData = { phase: i / 7, swirl: (i % 2 ? 1 : -1) * (0.8 + (i % 3) * 0.2) }
+        b.userData = { phase: i / 4, swirl: (i % 2 ? 1 : -1) * (0.8 + (i % 3) * 0.2) }
         b.scale.setScalar(1e-4)
         bubbles.add(b)
       }
