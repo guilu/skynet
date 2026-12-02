@@ -27,6 +27,7 @@ vi.mock('./scene', () => ({
       return false
     }
     setOrbit() {}
+    setTube() {}
     pointer() {}
     lookAt() {}
     dispose() {}

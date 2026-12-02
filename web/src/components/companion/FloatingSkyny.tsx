@@ -1,10 +1,10 @@
 import { Suspense, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useMediaQuery } from '../../useMediaQuery'
+import { useNow } from '../../useNow'
 import { Icon } from '../icons/Icon'
 import { useCompanion } from './context'
 import { Skyny3D } from './load3d'
 import { can3D } from './look'
-import type { CompanionState } from './state'
 import { setCompanionPrefs, useCompanionPrefs } from './prefs'
 import { useSettledState } from './settle'
 import { FLOAT_ENTER_MS, FLOAT_EXIT_MS } from '../chat/curtainSequence'
@@ -12,7 +12,10 @@ import { floatBox, floatGesture, floatPos, orbitAfter, type FloatGesture } from 
 import { takeQuip } from './gesture'
 import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { useStateTour } from './tour'
+import { richRunState } from './runLive'
+import { awaySummary, focusRun, noticeLine, phaseLine, runFill } from './runWatch'
 import type { MicroType } from './three/Skyny3D'
+import type { SkynyState } from './three/states'
 
 /** Lo que mide Skyny flotando, y el margen con los bordes de la pantalla. */
 const SIZE = 240
@@ -27,10 +30,12 @@ const MOBILE_NAV = 84
 /** Lo que espera tras irse volando antes de desmontarlo (sin gastar GPU mientras no se ve). */
 const LEAVE_MS = FLOAT_EXIT_MS + 200
 /** Sin nada que contar (ni en marcha ni pendiente): es cuando puede dar el paseo. */
-const QUIET: CompanionState[] = ['calm', 'sleeping']
+const QUIET: SkynyState[] = ['calm', 'sleeping']
 /** Menos que esto (px y ms) es un toque (¡boop!), no un arrastre. */
 const CLICK_PX = 6
 const CLICK_MS = 320
+/** Lo que se queda a la vista el botón de girar (móvil) tras tocar o arrastrar a Skyny. */
+const ROTATE_SHOW_MS = 3_000
 
 function useViewport() {
   const read = () => ({ w: window.innerWidth, h: window.innerHeight })
@@ -55,14 +60,22 @@ function useViewport() {
  * enseñando sus estados uno a uno, con un rótulo encima que dice cuál es y para qué sirve (así se
  * lee como una demostración). Lo corta cualquier evento de verdad o tocarlo.
  *
+ * Con workflows en marcha, sigue a la ejecución que arrancó la última: hace lo que hace su fase
+ * (pensar, programar, probar, delegar…), cuenta en su pantalla lo que pasa (cambio de fase,
+ * aprobaciones, fallos, cuando termina) y debajo lleva un tubo de cristal que se va llenando de
+ * líquido según avanza. Al volver a la pestaña, resume lo que ha pasado mientras no estabas.
+ *
  * Con `away` (la cortina del chat abierta) se va volando y se desmonta; al cerrarla vuelve.
  * Sin WebGL o con movimiento reducido no sale (el 2D de la barra ya cuenta lo mismo).
  */
 export function FloatingSkyny({ away = false }: { away?: boolean }) {
   const prefs = useCompanionPrefs()
   const [three, setThree] = useState(can3D)
-  const { expression } = useCompanion()
-  const state = useSettledState(expression)
+  const { expression, activeRuns, notices } = useCompanion()
+  // La ejecución que sigue: su fase decide el estado (pensando, programando, probando…).
+  const run = focusRun(activeRuns)
+  const state = useSettledState(run ? richRunState(expression, run, run.stages) : expression)
+  const now = useNow(run !== null, 2_000)
   const mobile = useMediaQuery('(max-width: 720px)')
   const size = mobile ? SIZE_MOBILE : SIZE
   const bottom = mobile ? MOBILE_NAV : 0
@@ -92,6 +105,14 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
   const [dragBox, setDragBox] = useState<{ left: number; top: number } | null>(null)
   const [orbit, setOrbit] = useState({ yaw: 0, pitch: 0 })
   const [rotateMode, setRotateMode] = useState(false)
+  // En el móvil, el botón de girar solo sale (sin texto) un rato después de tocarlo o arrastrarlo.
+  const [rotateShown, setRotateShown] = useState(0)
+  const revealRotate = () => setRotateShown((n) => n + 1)
+  useEffect(() => {
+    if (!rotateShown) return
+    const timer = window.setTimeout(() => setRotateShown(0), ROTATE_SHOW_MS)
+    return () => window.clearTimeout(timer)
+  }, [rotateShown])
   /** El gesto en marcha, cuando ya es un arrastre (para el cursor). */
   const [active, setActive] = useState<FloatGesture | null>(null)
   const drag = useRef<{
@@ -135,7 +156,11 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     setMicro((m) => ({ type: extMicro.type, key: (m?.key ?? 0) + 1 }))
   }
 
-  // Saluda al volver a la pestaña tras más de un minuto fuera.
+  // Saluda al volver a la pestaña tras más de un minuto fuera, y cuenta lo que ha pasado.
+  const noticesNow = useRef(notices)
+  useEffect(() => {
+    noticesNow.current = notices
+  })
   useEffect(() => {
     let hiddenAt = 0
     const onVis = () => {
@@ -143,6 +168,8 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
         hiddenAt = Date.now()
       } else if (hiddenAt && Date.now() - hiddenAt >= 60_000 && !away) {
         setMicro((m) => ({ type: 'wave', key: (m?.key ?? 0) + 1 }))
+        const summary = awaySummary(noticesNow.current, hiddenAt)
+        if (summary) sayOnScouter(summary)
       }
     }
     document.addEventListener('visibilitychange', onVis)
@@ -159,6 +186,33 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     return () => window.clearInterval(timer)
   }, [state, away, touring])
 
+  // Lo que pasa en los workflows lo cuenta en su pantalla, con un gesto: un aviso nuevo (arranca,
+  // te necesita, termina, falla) o que la ejecución que sigue pasa a otra fase.
+  const newest = notices[0]
+  const [toldNotice, setToldNotice] = useState(newest?.id)
+  if (newest && newest.id !== toldNotice) {
+    setToldNotice(newest.id)
+    const line = noticeLine(newest)
+    if (line && !away) sayOnScouter(line.text, undefined, line.micro)
+  }
+  const stageKey = run ? `${run.id}:${run.currentStageRunId ?? ''}` : ''
+  const [toldStage, setToldStage] = useState(stageKey)
+  if (stageKey !== toldStage) {
+    setToldStage(stageKey)
+    const sameRun = run !== null && toldStage.startsWith(`${run.id}:`)
+    const line = run && sameRun ? phaseLine(run) : null
+    if (line && !away) sayOnScouter(line, undefined, 'nod')
+  }
+
+  // El tubo: lo que lleva la ejecución; al terminar bien se queda lleno mientras lo celebra.
+  const [steps, setSteps] = useState(0)
+  if (run && run.stages.length !== steps) setSteps(run.stages.length)
+  const tube = run
+    ? { value: Math.round(runFill(run, now) * 200) / 200, steps: run.stages.length }
+    : expression === 'success' && steps > 0
+      ? { value: 1, steps }
+      : null
+
   if (!prefs.floating || !three || !mounted) return null
 
   const box = dragBox ?? floatBox(prefs.floatAt, view, size, bottom)
@@ -171,6 +225,7 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     const gesture = floatGesture(e.pointerType, e.button, rotateMode)
     if (!gesture || drag.current) return
     setPokes((n) => n + 1)
+    if (touch) revealRotate()
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = {
       gesture,
@@ -235,11 +290,13 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     if (!d.moved) {
       if (!cancelled && d.button === 0 && performance.now() - d.at < CLICK_MS) {
         setBoop((n) => n + 1)
-        // Al tocarlo dice la siguiente frase: en el scouter o, sin él, en el visor.
-        sayOnScouter(takeQuip())
+        // Al tocarlo dice por dónde va la ejecución que sigue o, sin ninguna, la siguiente frase:
+        // en el scouter o, sin él, en el visor.
+        sayOnScouter((run && phaseLine(run)) || takeQuip())
       }
       return
     }
+    if (touch) revealRotate()
     if (d.gesture === 'rotate') return
     if (!cancelled)
       setCompanionPrefs({
@@ -278,6 +335,7 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
             boop={boop}
             micro={micro}
             orbit={orbit}
+            tube={away ? null : tube}
             scouter={cyber ? scouter : ''}
             say={
               !cyber && visor.text
@@ -319,15 +377,19 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
           {tour.when}
         </p>
       )}
-      {touch && !away && (
+      {touch && !away && rotateShown > 0 && (
         <button
           type="button"
           className="floating-skyny-rotate"
           aria-pressed={rotateMode}
-          onClick={() => setRotateMode((on) => !on)}
+          aria-label="Girar"
+          title="Girar"
+          onClick={() => {
+            setRotateMode((on) => !on)
+            revealRotate()
+          }}
         >
-          <Icon name="refresh" size={14} />
-          Girar
+          <Icon name="refresh" size={16} />
         </button>
       )}
     </div>

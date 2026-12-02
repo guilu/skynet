@@ -14,7 +14,11 @@ vi.mock('./load3d', () => ({
   },
 }))
 vi.mock('./look', () => ({ can3D: () => true }))
-vi.mock('./context', () => ({ useCompanion: () => ({ expression: 'calm' }) }))
+// Lo que cuenta el companion global: sin nada en marcha salvo que el test diga otra cosa.
+const companion = vi.hoisted(() => ({
+  value: { expression: 'calm', activeRuns: [] as unknown[], notices: [] as unknown[] },
+}))
+vi.mock('./context', () => ({ useCompanion: () => companion.value }))
 
 let coarse = false
 beforeAll(() => {
@@ -34,6 +38,7 @@ beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false
 })
 beforeEach(() => {
+  companion.value = { expression: 'calm', activeRuns: [], notices: [] }
   coarse = false
   window.matchMedia = ((query: string) => ({
     matches: query === '(pointer: coarse)' ? coarse : false,
@@ -141,8 +146,8 @@ describe('Skyny flotando', () => {
     coarse = true
     await mount()
     const touch = { pointerType: 'touch' }
-    const turn = screen.getByRole('button', { name: 'Girar' })
-    expect(turn).toHaveAttribute('aria-pressed', 'false')
+    // Escondido hasta que lo tocas o lo arrastras; entonces sale solo el icono.
+    expect(screen.queryByRole('button', { name: 'Girar' })).toBeNull()
 
     const left = box().style.left
     pointer('pointerdown', 100, 100, touch)
@@ -151,6 +156,9 @@ describe('Skyny flotando', () => {
     expect(box().style.left).not.toBe(left)
     expect(seen.props.orbit).toEqual({ yaw: 0, pitch: 0 })
 
+    const turn = screen.getByRole('button', { name: 'Girar' })
+    expect(turn).toHaveAttribute('aria-pressed', 'false')
+    expect(turn).toHaveTextContent('')
     fireEvent.click(turn)
     expect(turn).toHaveAttribute('aria-pressed', 'true')
     const moved = box().style.left
@@ -165,9 +173,51 @@ describe('Skyny flotando', () => {
     expect(seen.props.boop).toBe(1)
   })
 
+  it('«Girar» se vuelve a esconder a los pocos segundos', async () => {
+    coarse = true
+    vi.useFakeTimers()
+    await mount()
+    pointer('pointerdown', 100, 100, { pointerType: 'touch' })
+    pointer('pointerup', 100, 100, { pointerType: 'touch' })
+    expect(screen.getByRole('button', { name: 'Girar' })).toBeInTheDocument()
+    act(() => void vi.advanceTimersByTime(3_000))
+    expect(screen.queryByRole('button', { name: 'Girar' })).toBeNull()
+  })
+
   it('sin pantalla táctil no enseña «Girar»', async () => {
     await mount()
     expect(screen.queryByRole('button', { name: 'Girar' })).toBeNull()
+  })
+})
+
+describe('Skyny flotando con un workflow en marcha', () => {
+  it('hace lo que hace su fase y lleva el tubo con lo que lleva', async () => {
+    companion.value = {
+      expression: 'running',
+      notices: [],
+      activeRuns: [
+        {
+          id: 'r1',
+          workItemKey: 'DEMO-9',
+          status: 'RUNNING',
+          createdAt: '2026-12-01T10:00:00Z',
+          startedAt: '2026-12-01T10:00:00Z',
+          currentStageRunId: 's2',
+          stages: [
+            { id: 's1', stageKey: 'plan', name: null, status: 'SUCCEEDED', startedAt: null },
+            { id: 's2', stageKey: 'tests', name: 'Tests', status: 'RUNNING', startedAt: null },
+          ],
+        },
+      ],
+    }
+    await mount()
+    expect(seen.props.state).toBe('testing')
+    expect(seen.props.tube).toEqual({ value: 0.5, steps: 2 })
+  })
+
+  it('sin nada en marcha no hay tubo', async () => {
+    await mount()
+    expect(seen.props.tube).toBeNull()
   })
 })
 
