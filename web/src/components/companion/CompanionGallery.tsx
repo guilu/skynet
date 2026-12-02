@@ -1,5 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
+import { useMediaQuery } from '../../useMediaQuery'
+import { CALM_COLORS, isCustomCalm } from './calmColor'
 import { Companion } from './Companion'
 import { Skyny3D } from './load3d'
 import { can3D } from './look'
@@ -43,6 +45,9 @@ export function CompanionGallery() {
   const outfit = useOutfit()
   const body = useBodyColors()
   const prefs = useCompanionPrefs()
+  // En el móvil la vista previa se queda fija arriba al bajar por los estados: más pequeña.
+  const mobile = useMediaQuery('(max-width: 640px)')
+  const previewSize = mobile ? 140 : 200
   const [permission, setPermission] = useState(notificationPermission)
   const toggleBrowser = async (on: boolean) => {
     if (on && permission !== 'granted') {
@@ -68,8 +73,8 @@ export function CompanionGallery() {
       <h2 id="companion-title">Skyny, tu companion</h2>
       <p className="hint">
         Skyny (de Skynet) es la mascota que te cuenta cómo van tus agentes. Cambia de color, de cara
-        y de accesorio según el estado; en reposo toma el color de acento. Toca un estado para
-        verlo. Con «reducir movimiento» del sistema se queda quieta y en 2D.
+        y de accesorio según el estado; el color en reposo lo eliges tú. Toca un estado para verlo.
+        Con «reducir movimiento» del sistema se queda quieta y en 2D.
       </p>
       <fieldset className="companion-prefs">
         <legend className="visually-hidden">Preferencias del companion en este navegador</legend>
@@ -88,15 +93,6 @@ export function CompanionGallery() {
             onChange={(e) => setCompanionPrefs({ floating: e.target.checked })}
           />
           Skyny flotando por encima de la web (botón izquierdo para girarlo, derecho para moverlo)
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={prefs.tour}
-            disabled={!prefs.floating}
-            onChange={(e) => setCompanionPrefs({ tour: e.target.checked })}
-          />
-          Enseñar sus estados cuando no hay nada que hacer (Skyny flotante, uno cada pocos segundos)
         </label>
         <label>
           <input
@@ -143,10 +139,10 @@ export function CompanionGallery() {
       <div className="companion-stage">
         <div className="companion-preview">
           {three ? (
-            <Suspense fallback={<SkynySlot size={200} />}>
+            <Suspense fallback={<SkynySlot size={previewSize} />}>
               <Skyny3D
                 state={selected}
-                size={200}
+                size={previewSize}
                 pose={pose}
                 outfit={outfit}
                 replay={replay}
@@ -163,6 +159,10 @@ export function CompanionGallery() {
               look
             />
           )}
+          {/* En el móvil, con la vista previa fija arriba, el nombre del estado va con ella. */}
+          <p className="companion-preview-name" aria-hidden="true">
+            {info?.label}
+          </p>
         </div>
         <div>
           <div aria-live="polite">
@@ -240,6 +240,43 @@ export function CompanionGallery() {
                 ))}
               </select>
             </label>
+            <div className="companion-calm">
+              <span id="companion-calm-title">Color en reposo</span>
+              <div role="radiogroup" aria-labelledby="companion-calm-title">
+                {CALM_COLORS.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    role="radio"
+                    className="companion-calm-swatch"
+                    aria-checked={prefs.calm === c.value}
+                    aria-label={c.label}
+                    title={c.label}
+                    style={{ background: `var(${c.token})` }}
+                    onClick={() => {
+                      setCompanionPrefs({ calm: c.value })
+                      setSelected('calm')
+                    }}
+                  />
+                ))}
+                <label
+                  className="companion-calm-swatch companion-calm-custom"
+                  data-checked={isCustomCalm(prefs.calm) || undefined}
+                  title="Otro color"
+                  style={isCustomCalm(prefs.calm) ? { background: prefs.calm } : undefined}
+                >
+                  <input
+                    type="color"
+                    aria-label="Otro color"
+                    value={isCustomCalm(prefs.calm) ? prefs.calm : body.calm}
+                    onChange={(e) => {
+                      setCompanionPrefs({ calm: e.target.value })
+                      setSelected('calm')
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
             <p className="hint">
               Skyny lo lleva en toda la web: el login, la cortina del chat y En curso.
               {!prefs.hat && SEASON_HATS.has(outfit.hat) && ' Ahora lleva el gorro de temporada.'}

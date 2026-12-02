@@ -16,10 +16,10 @@ export interface CompanionPrefs {
   face: string
   /** Complemento de espalda de Skyny 3D ('' = ninguno). */
   back: string
+  /** Color de Skyny en reposo: un tono de `CALM_COLORS`, uno propio (#rrggbb) o '' (el de siempre). */
+  calm: string
   /** Skyny 3D flotando por encima de la web. */
   floating: boolean
-  /** Modo paseo: con todo tranquilo, el Skyny flotante va enseñando sus estados. */
-  tour: boolean
   /** Sonidos de Skyny 3D (al tocarlo, al entrar y salir, en los pulsos y en el scouter). */
   sound: boolean
   /** Dónde lo dejaste, en fracciones del sitio libre de la pantalla (1, 1: abajo a la derecha). */
@@ -37,8 +37,8 @@ export const DEFAULT_PREFS: CompanionPrefs = {
   hat: '',
   face: '',
   back: '',
+  calm: '',
   floating: true,
-  tour: true,
   sound: true,
   floatAt: { x: 1, y: 1 },
   mutedUntil: null,
@@ -60,8 +60,21 @@ function read(): CompanionPrefs {
   return cached
 }
 
+/** Las preferencias de ahora, fuera de React (Skyny 3D lee el color en reposo). */
+export const companionPrefs = () => read()
+
+/**
+ * El color en reposo va también como `data-skyny-calm` en `<html>`: Skyny 3D lo vigila (como el
+ * tema) para volver a leer sus colores.
+ */
+function markCalm(calm: string) {
+  if (typeof document === 'undefined') return
+  document.documentElement.setAttribute('data-skyny-calm', calm || 'azul')
+}
+
 export function setCompanionPrefs(patch: Partial<CompanionPrefs>) {
   cached = { ...read(), ...patch }
+  if (patch.calm !== undefined) markCalm(cached.calm)
   try {
     localStorage.setItem(KEY, JSON.stringify(cached))
   } catch {

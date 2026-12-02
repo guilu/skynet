@@ -2,8 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FloatingSkyny } from './FloatingSkyny'
 import { floatGesture, orbitAfter } from './float'
-import { resetCompanionPrefsCache, setCompanionPrefs } from './prefs'
-import { TOUR_IDLE_MS, TOUR_STEP_MS, TOUR_STOPS } from './tour'
+import { resetCompanionPrefsCache } from './prefs'
 
 // Lo que recibe el Skyny 3D (sin three): la orientación y los «pop».
 const seen = vi.hoisted(() => ({ props: {} as Record<string, unknown> }))
@@ -218,37 +217,5 @@ describe('Skyny flotando con un workflow en marcha', () => {
   it('sin nada en marcha no hay tubo', async () => {
     await mount()
     expect(seen.props.tube).toBeNull()
-  })
-})
-
-describe('modo paseo', () => {
-  const caption = () => document.querySelector('.floating-skyny-tour')
-
-  it('sin nada que contar un rato enseña otro estado con su rótulo; tocarlo lo corta', async () => {
-    vi.useFakeTimers()
-    await mount()
-    expect(seen.props.state).toBe('calm')
-    expect(caption()).toBeNull()
-    act(() => void vi.advanceTimersByTime(TOUR_IDLE_MS))
-    const first = TOUR_STOPS.find((s) => s.state === seen.props.state)!
-    expect(first).toBeDefined()
-    expect(caption()).toHaveTextContent(first.label)
-    expect(caption()).toHaveTextContent(first.when)
-    act(() => void vi.advanceTimersByTime(TOUR_STEP_MS))
-    expect(seen.props.state).not.toBe(first.state)
-
-    pointer('pointerdown', 100, 100)
-    expect(seen.props.state).toBe('calm')
-    expect(caption()).toBeNull()
-    pointer('pointerup', 100, 100)
-  })
-
-  it('sin el modo paseo en Ajustes se queda en reposo', async () => {
-    setCompanionPrefs({ tour: false })
-    vi.useFakeTimers()
-    await mount()
-    act(() => void vi.advanceTimersByTime(TOUR_IDLE_MS * 2))
-    expect(seen.props.state).toBe('calm')
-    expect(caption()).toBeNull()
   })
 })

@@ -1,6 +1,8 @@
 // Colores de Skyny 3D leídos de los tokens del tema: el cuerpo de cada estado es su
 // `--skyny-3d-<estado>` (los colores claros del estudio v4.3, en claro y oscuro); los ojos, los
 // nodos y el confeti, los tokens del companion.
+import { calmToken, isCustomCalm } from '../calmColor'
+import { companionPrefs } from '../prefs'
 import { STATES_META, type SkynyState } from './states'
 
 export interface SkynyColors {
@@ -44,6 +46,10 @@ export function readColors(): SkynyColors {
   const primary = token('--primary', '#335fe0')
   const body = {} as Record<SkynyState, string>
   for (const { state } of STATES_META) body[state] = token(`--skyny-3d-${state}`, primary)
+  // En reposo, el color que elegiste en Ajustes › Companion (si elegiste uno).
+  const calm = companionPrefs().calm
+  if (isCustomCalm(calm)) body.calm = calm
+  else if (calm) body.calm = token(calmToken(calm)!, body.calm)
 
   return {
     body,
@@ -60,12 +66,12 @@ export function readColors(): SkynyColors {
   }
 }
 
-/** Avisa cuando cambia el tema o la paleta; devuelve cómo dejar de escuchar. */
+/** Avisa cuando cambia el tema, la paleta o el color en reposo de Skyny; devuelve cómo dejar de escuchar. */
 export function onThemeChange(listener: () => void): () => void {
   const observer = new MutationObserver(listener)
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme', 'data-palette'],
+    attributeFilter: ['data-theme', 'data-palette', 'data-skyny-calm'],
   })
   const media = window.matchMedia?.('(prefers-color-scheme: dark)')
   media?.addEventListener('change', listener)
