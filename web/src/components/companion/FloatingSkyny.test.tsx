@@ -244,6 +244,32 @@ describe('Skyny vuela a la campana', () => {
   })
 })
 
+describe('atajos de teclado de Skyny', () => {
+  it('«S» lo manda fuera y lo trae; «.» dice por dónde va', async () => {
+    act(() => clearScouter())
+    companion.value = { ...companion.value, pendingApprovals: 2 }
+    await mount()
+    expect(box()).not.toHaveAttribute('data-away')
+    fireEvent.keyDown(window, { key: 's' })
+    expect(box()).toHaveAttribute('data-away')
+    fireEvent.keyDown(window, { key: 's' })
+    expect(box()).not.toHaveAttribute('data-away')
+    fireEvent.keyDown(window, { key: '.' })
+    await act(async () => {})
+    expect((seen.props.say as { text: string }).text).toBe('TE ESPERAN 2 APROBACIONES')
+    expect(seen.props.boop).toBe(1)
+  })
+
+  it('escribiendo en un campo no hace nada', async () => {
+    await mount()
+    const input = document.createElement('input')
+    document.body.append(input)
+    fireEvent.keyDown(input, { key: 's' })
+    expect(box()).not.toHaveAttribute('data-away')
+    input.remove()
+  })
+})
+
 describe('Skyny resume el día', () => {
   it('al llegar dice el resumen con un saludo y lo da por dicho', async () => {
     vi.useFakeTimers()

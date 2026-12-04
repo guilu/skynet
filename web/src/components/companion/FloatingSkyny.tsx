@@ -17,6 +17,7 @@ import {
   floatPos,
   flyOffset,
   orbitAfter,
+  skynyKey,
   type FloatGesture,
 } from './float'
 import { takeQuip } from './gesture'
@@ -101,10 +102,16 @@ function useViewport() {
  * Si algo espera tu aprobación, tocarlo abre un panel a su lado para aprobarlo sin salir de la
  * página (o abrirlo para verlo entero).
  *
+ * Atajos de teclado (sin estar escribiendo): «S» lo esconde o lo trae, y «.» le hace decir por
+ * dónde va.
+ *
  * Con `away` (la cortina del chat abierta) se va volando y se desmonta; al cerrarla vuelve.
  * Sin WebGL o con movimiento reducido no sale (el 2D de la barra ya cuenta lo mismo).
  */
-export function FloatingSkyny({ away = false }: { away?: boolean }) {
+export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
+  // «S» lo esconde (se va volando, como con la cortina) o lo trae.
+  const [tucked, setTucked] = useState(false)
+  const away = hidden || tucked
   const prefs = useCompanionPrefs()
   const [three, setThree] = useState(can3D)
   const {
@@ -211,6 +218,43 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [away])
+
+  /**
+   * Lo que dice al tocarlo o con «.»: por dónde va la ejecución que sigue, lo que te espera, cómo
+   * va la cuota más apurada o, sin nada de eso, la siguiente frase.
+   */
+  const statusLine = () => {
+    const tight = tightestQuota(quotaWarnings)
+    return (
+      (run && phaseLine(run)) ||
+      (pendingApprovals > 0 &&
+        (pendingApprovals === 1
+          ? 'Te espera 1 aprobación'
+          : `Te esperan ${pendingApprovals} aprobaciones`)) ||
+      (tight && quotaLine(tight, Date.now())) ||
+      takeQuip()
+    )
+  }
+  const tell = useRef(statusLine)
+  useEffect(() => {
+    tell.current = statusLine
+  })
+  // Atajos: «S» lo esconde o lo trae y «.» le hace decir por dónde va (y hace «pop»).
+  const canShow = prefs.floating && three && !hidden
+  useEffect(() => {
+    if (!canShow) return
+    const onKey = (e: KeyboardEvent) => {
+      const key = skynyKey(e)
+      if (key === 'toggle') setTucked((t) => !t)
+      if (key === 'tell') {
+        setTucked(false)
+        setBoop((n) => n + 1)
+        sayOnScouter(tell.current())
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [canShow])
 
   // El primer rato de cada día, al llegar, saluda y resume las últimas 24 h y lo que hay ahora.
   const day = useDaySummary(prefs.floating && three && !away, pendingApprovals, activeRuns.length)
@@ -392,12 +436,7 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
           setApprovalOpen((open) => !open)
           return
         }
-        // Al tocarlo dice por dónde va la ejecución que sigue, cómo va la cuota más apurada o, sin
-        // nada de eso, la siguiente frase: en el scouter o, sin él, en el visor.
-        const tight = tightestQuota(quotaWarnings)
-        sayOnScouter(
-          (run && phaseLine(run)) || (tight && quotaLine(tight, Date.now())) || takeQuip(),
-        )
+        sayOnScouter(statusLine())
       }
       return
     }

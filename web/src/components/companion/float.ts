@@ -90,3 +90,23 @@ export function flyOffset(
   const y = target.bottom + (me.height * FLY_SCALE) / 2
   return { dx: x - (me.left + me.width / 2), dy: y - (me.top + me.height / 2) }
 }
+
+/**
+ * Los atajos de Skyny flotante: «S» lo esconde o lo trae y «.» le hace decir por dónde va. Solo
+ * sin teclas modificadoras y si no estás escribiendo (en un campo, un editor o un menú).
+ */
+export function skynyKey(
+  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'repeat' | 'target'>,
+): 'toggle' | 'tell' | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null
+  const el = e.target instanceof Element ? e.target : null
+  if (
+    el?.closest(
+      'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="menu"], [role="dialog"], .monaco-editor',
+    )
+  )
+    return null
+  if (e.key === 's' || e.key === 'S') return 'toggle'
+  if (e.key === '.') return 'tell'
+  return null
+}
