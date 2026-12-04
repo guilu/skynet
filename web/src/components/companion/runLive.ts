@@ -5,7 +5,12 @@ import type { CompanionState } from './state'
 import type { SkynyState } from './three/states'
 
 type LiveStage = Pick<StageRun, 'id' | 'attempt' | 'retry'> &
-  Partial<Pick<StageRun, 'stageKey' | 'name' | 'type' | 'command' | 'agents' | 'approval'>>
+  Partial<
+    Pick<
+      StageRun,
+      'stageKey' | 'name' | 'type' | 'command' | 'agents' | 'approval' | 'status' | 'startedAt'
+    >
+  >
 
 /** Elige un estado 3D expresivo según la fase activa, manteniendo `base` como respaldo. */
 export function richRunState(
@@ -14,7 +19,10 @@ export function richRunState(
   stages: LiveStage[],
 ): SkynyState {
   if (run.status !== 'RUNNING' && base !== 'waiting') return base
-  const stage = stages.find((s) => s.id === run.currentStageRunId)
+  // Sin fase en curso (p. ej. con agentes en paralelo), la primera que está en marcha.
+  const stage =
+    stages.find((s) => s.id === run.currentStageRunId) ??
+    stages.find((s) => s.status === 'RUNNING' || s.status === 'STARTING')
   if (!stage) return base
   if (base === 'waiting') return stage.approval ? 'waiting-review' : 'waiting'
   if (base !== 'running' && base !== 'thinking') return base

@@ -23,6 +23,7 @@ import {
 } from './float'
 import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { richRunState } from './runLive'
+import { freshToolState } from './toolState'
 import { CONFETTI_MS, useAchievements } from './achievements'
 import { Celebration } from './Celebration'
 import { useDaySummary } from './daySummary'
@@ -133,6 +134,7 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
     notices,
     pendingApprovals = 0,
     quotaWarnings = NO_WARNINGS,
+    toolActivity,
   } = useCompanion()
   // Con algo esperando tu aprobación, tocarlo abre el panel para aprobar desde aquí.
   const [approvalOpen, setApprovalOpen] = useState(false)
@@ -145,8 +147,16 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
   if (commandsOpen && away) setCommandsOpen(false)
   // La ejecución que sigue: su fase decide el estado (pensando, programando, probando…).
   const run = focusRun(activeRuns)
-  const state = useSettledState(run ? richRunState(expression, run, run.stages) : expression)
   const now = useNow(run !== null, 2_000)
+  // Lo que hace el agente ahora (leer, buscar, probar…) manda sobre la fase un rato; si te
+  // necesita o falla, manda eso.
+  const tool =
+    run && (expression === 'running' || expression === 'thinking')
+      ? freshToolState(toolActivity, run.id, now)
+      : null
+  const state = useSettledState(
+    tool ?? (run ? richRunState(expression, run, run.stages) : expression),
+  )
   const mobile = useMediaQuery('(max-width: 720px)')
   const size = mobile ? SIZE_MOBILE : SIZE
   const bottom = mobile ? MOBILE_NAV : 0

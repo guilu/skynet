@@ -20,6 +20,7 @@ import {
 import { useCompanionPrefs } from './prefs'
 import { globalExpression, runExpression } from './state'
 import { browserNotice, useTabSignals } from './tab'
+import { toolState, type ToolActivity } from './toolState'
 
 /** Tras cuánto tiempo sin stream la mascota pasa a «Sin conexión». */
 const OFFLINE_AFTER_MS = 5_000
@@ -61,6 +62,7 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [unseenErrors, setUnseenErrors] = useState<ReadonlySet<string>>(new Set())
   const [successUntil, setSuccessUntil] = useState(0)
+  const [toolActivity, setToolActivity] = useState<ToolActivity | null>(null)
   const now = useNow(true, 30_000)
   const [idleSince, setIdleSince] = useState(now)
 
@@ -121,6 +123,23 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   const onEvent = useCallback(
     async (event: StoredEvent) => {
       const runId = event.workflowRunId
+      // Lo que hace el agente cambia la cara de Skyny un rato (toolState.ts).
+      if (runId && (event.type === 'agent.tool.started' || event.type === 'memory.created')) {
+        const state =
+          event.type === 'memory.created'
+            ? 'learning'
+            : toolState(String(event.payload.name ?? ''), event.payload.input)
+        if (state) {
+          const at = Date.now()
+          // Con ráfagas de la misma herramienta, no se repinta en cada una.
+          setToolActivity((prev) =>
+            prev && prev.runId === runId && prev.state === state && at - prev.at < 1_000
+              ? prev
+              : { runId, state, at },
+          )
+        }
+        if (event.type === 'memory.created') return
+      }
       if (event.type.startsWith('approval.')) {
         void queryClient.invalidateQueries({ queryKey: ['approvals'] })
         if (event.type !== 'approval.requested' && event.type !== 'approval.commented') {
@@ -140,7 +159,8 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
         const items = page.items.map((run) => {
           if (run.id !== runId) return run
           const { run: next, refetch } = applyEvent(run, event)
-          if (refetch !== 'none') refetchActive()
+          // Los tokens que van sumando las herramientas no le importan a Skyny: solo lo que cambia.
+          if (refetch === 'now') refetchActive()
           cached = next
           return next
         })
@@ -258,6 +278,7 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     gesture,
     quotaTight: (dashboard.data?.quotaWarnings.length ?? 0) > 0,
     quotaWarnings: dashboard.data?.quotaWarnings ?? NO_WARNINGS,
+    toolActivity,
   }
   return <CompanionContext.Provider value={value}>{children}</CompanionContext.Provider>
 }

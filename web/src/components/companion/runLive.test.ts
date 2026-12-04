@@ -25,4 +25,13 @@ describe('Skyny siguiendo una ejecución', () => {
       ]),
     ).toBe('waiting-review')
   })
+
+  it('sin fase en curso, sigue la que está en marcha', () => {
+    expect(
+      richRunState('running', { status: 'RUNNING', currentStageRunId: null }, [
+        { ...stage('a'), stageKey: 'spec', status: 'SUCCEEDED' },
+        { ...stage('b'), stageKey: 'tests', status: 'RUNNING' },
+      ]),
+    ).toBe('testing')
+  })
 })

@@ -4,7 +4,7 @@ import type { CompanionState } from './state'
 import type { IconName } from '../icons/registry'
 import { headlineShare } from '../usage/quotaFormat'
 
-/** Los tipos que escucha el companion global: estados, aprobaciones y límites (plan, §7). */
+/** Los tipos que escucha el companion global: estados, aprobaciones, límites y herramientas. */
 export const COMPANION_EVENT_TYPES = [
   'workflow.*',
   'run.resumed',
@@ -18,6 +18,9 @@ export const COMPANION_EVENT_TYPES = [
   'approval.*',
   'lesson.proposed',
   'run.escaped',
+  // Lo que hace el agente (leer, buscar, probar…) y lo que guarda en la memoria: la cara de Skyny.
+  'agent.tool.started',
+  'memory.created',
 ]
 
 export type NoticeKind =
