@@ -9886,44 +9886,6 @@
     margin-top: var(--space-4);
   }
 
-  .run-band {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-block: var(--space-3);
-    padding-block: 10px;
-    background: var(--primary-soft);
-    border-color: color-mix(in oklab, var(--primary) 30%, var(--border));
-  }
-
-  .run-band[data-state='success'] {
-    background: var(--ok-soft);
-  }
-
-  .run-band[data-state='error'] {
-    background: var(--bad-soft);
-  }
-
-  .run-band:is([data-state='waiting'], [data-state='paused']) {
-    background: var(--warn-soft);
-  }
-
-  .run-band:is([data-state='cancelled'], [data-state='offline']) {
-    background: var(--idle-soft);
-  }
-
-  .run-band-text {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .run-band-text strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .status-face {
     display: inline-flex;
     align-items: center;

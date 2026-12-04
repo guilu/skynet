@@ -12,7 +12,7 @@ Skyny en 3D (hito TD) está hecho con [three.js](https://threejs.org/). Desde TD
 - solo sigue al cursor con los ojos cuando pasa cerca de la cara (en el login, lo sigue por toda la página);
 - con movimiento reducido, sin WebGL 2, mientras carga three o si el 3D falla, enseña el `fallback` (el Skyny 2D). Por eso las capturas de la galería visual, que van con movimiento reducido, siguen en 2D.
 
-En la ejecución (`RunBand`), Skyny mide 120 px. `runLive.ts` decide qué cuenta: con varias fases, por cuál va (2/4); en un reintento de la fase, «REINTENTO 1/2» (con su política de reintentos) o «INTENTO 3» (si se reintentó a mano). Cada página tiene como mucho un Skyny 3D: cada uno es un contexto WebGL.
+En la página de la ejecución no hay un Skyny propio: lo cuenta el flotante, que sigue la ejecución en marcha (ver «Con workflows en marcha»). Cada página tiene como mucho un Skyny 3D: cada uno es un contexto WebGL.
 
 En Inicio (SV-C), el saludo «Hola, soy Skyny» (`CompanionHello`) es el **único Skyny** de la página: el que asomaba junto al título con su bocadillo se ha quitado. Usa el estado global del companion (`useCompanion().expression`), mide 140 px (96 px en el móvil, centrado encima del texto) y, como está por debajo de 160 px, escribe los letreros cortos. Al pulsarlo dice una frase, como antes.
 
