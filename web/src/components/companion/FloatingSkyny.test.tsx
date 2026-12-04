@@ -14,6 +14,9 @@ vi.mock('./load3d', () => ({
 }))
 vi.mock('./look', () => ({ can3D: () => true }))
 // El panel de aprobar (con su consulta y su navegación) va aparte: aquí solo si sale o no.
+vi.mock('./SkynyOrbit', () => ({
+  SkynyOrbit: ({ runs }: { runs: unknown[] }) => <p data-testid="orbit">{runs.length}</p>,
+}))
 vi.mock('./SkynyApproval', () => ({
   SkynyApproval: () => <section aria-label="Aprobación pendiente" />,
 }))
@@ -233,6 +236,8 @@ describe('Skyny flotando con un workflow en marcha', () => {
     }
     await mount()
     expect(seen.props.state).toBe('testing')
+    // La que sigue él no orbita: solo las demás.
+    expect(screen.getByTestId('orbit')).toHaveTextContent('0')
     expect(seen.props.tube).toEqual({ value: 0.5, steps: 2 })
   })
 

@@ -13,6 +13,7 @@ import { takeQuip } from './gesture'
 import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { richRunState } from './runLive'
 import { SkynyApproval } from './SkynyApproval'
+import { SkynyOrbit } from './SkynyOrbit'
 import { awaySummary, focusRun, noticeLine, phaseLine, runFill } from './runWatch'
 import type { MicroType } from './three/Skyny3D'
 
@@ -57,6 +58,10 @@ function useViewport() {
  * (pensar, programar, probar, delegar…), cuenta en su pantalla lo que pasa (cambio de fase,
  * aprobaciones, fallos, cuando termina) y debajo lleva un tubo de cristal que se va llenando de
  * líquido según avanza. Al volver a la pestaña, resume lo que ha pasado mientras no estabas.
+ *
+ * Con más de una ejecución en marcha, las demás orbitan a su alrededor como mini Skyny (cada una
+ * con la cara de su estado; tocarla abre su ejecución) y, al terminar, se despiden: la que falla
+ * cae en rojo y la que sale bien salta y se va.
  *
  * Si algo espera tu aprobación, tocarlo abre un panel a su lado para aprobarlo sin salir de la
  * página (o abrirlo para verlo entero).
@@ -357,6 +362,14 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
         onLostPointerCapture={(e) => finish(e, false)}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {!away && (
+        <SkynyOrbit
+          runs={activeRuns.filter((r) => r.id !== run?.id)}
+          notices={notices}
+          now={now}
+          toward={(Math.atan2(0.5 - at.y, 0.5 - at.x) * 180) / Math.PI}
+        />
+      )}
       {approvalOpen && (
         <SkynyApproval
           side={at.x > 0.5 ? 'right' : 'left'}

@@ -9514,6 +9514,164 @@
     font-weight: 600;
   }
 
+  /*
+   * Mini Skyny: las otras ejecuciones en marcha, en un arco alrededor del flotante del lado que
+   * mira al centro de la pantalla. El arco se mece despacio y cada mini Skyny gira al revés para
+   * seguir derecho; tocarlo abre su ejecución.
+   */
+  .skyny-orbit {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    animation: skyny-orbit-sway 9s ease-in-out infinite;
+  }
+
+  .skyny-mini {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin: -28px 0 0 -28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    pointer-events: auto;
+    transform: rotate(var(--angle)) translateX(var(--orbit-r, 128px))
+      rotate(calc(-1 * var(--angle)));
+  }
+
+  .skyny-mini-body {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    animation:
+      skyny-orbit-sway-back 9s ease-in-out infinite,
+      skyny-mini-bob 2.4s ease-in-out infinite;
+    animation-delay: 0s, calc(var(--i) * -0.4s);
+  }
+
+  .skyny-mini:hover .skyny-mini-body,
+  .skyny-mini:focus-visible .skyny-mini-body {
+    scale: 1.15;
+  }
+
+  .skyny-mini-more .skyny-mini-body {
+    border: var(--border-w) solid var(--border);
+    border-radius: 50%;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--surface);
+  }
+
+  /* Al terminar: la que falla cae y se apaga; la que sale bien salta y se va hacia arriba. */
+  .skyny-mini[data-leaving] {
+    pointer-events: none;
+  }
+
+  .skyny-mini[data-leaving='error'] .skyny-mini-body {
+    animation: skyny-mini-fall 2.4s ease-in forwards;
+  }
+
+  .skyny-mini[data-leaving='success'] .skyny-mini-body {
+    animation: skyny-mini-away 2.4s ease-out forwards;
+  }
+
+  .skyny-mini[data-leaving='cancelled'] .skyny-mini-body {
+    animation: skyny-mini-fade 2.4s ease-out forwards;
+  }
+
+  @keyframes skyny-orbit-sway {
+    0%,
+    100% {
+      rotate: -10deg;
+    }
+
+    50% {
+      rotate: 10deg;
+    }
+  }
+
+  @keyframes skyny-orbit-sway-back {
+    0%,
+    100% {
+      rotate: 10deg;
+    }
+
+    50% {
+      rotate: -10deg;
+    }
+  }
+
+  @keyframes skyny-mini-bob {
+    50% {
+      translate: 0 -4px;
+    }
+  }
+
+  @keyframes skyny-mini-fall {
+    0%,
+    25% {
+      translate: 0 0;
+      rotate: 0deg;
+      opacity: 1;
+    }
+
+    100% {
+      translate: 0 160px;
+      rotate: 140deg;
+      opacity: 0;
+    }
+  }
+
+  @keyframes skyny-mini-away {
+    0% {
+      translate: 0 0;
+      opacity: 1;
+    }
+
+    25% {
+      translate: 0 -14px;
+    }
+
+    35% {
+      translate: 0 0;
+    }
+
+    100% {
+      translate: 0 -180px;
+      opacity: 0;
+    }
+  }
+
+  @keyframes skyny-mini-fade {
+    to {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .skyny-orbit {
+      --orbit-r: 96px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skyny-orbit,
+    .skyny-mini-body,
+    .skyny-mini[data-leaving] .skyny-mini-body {
+      animation: none;
+    }
+  }
+
   /* Aprobar desde Skyny: panel junto al flotante con lo que se pide, su riesgo y los botones. */
   .skyny-approval {
     position: absolute;
