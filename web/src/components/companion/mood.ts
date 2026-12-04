@@ -37,7 +37,7 @@ export const MOOD_QUIPS: Record<Mood, string[]> = {
   night: [
     'Zzz... ¡ah, hola! Estaba recargando.',
     '¿A estas horas? Vale, pero bajito.',
-    'Los agentes no duermen; tú deberías.',
+    'Los agentes no duermen, pero tú deberías.',
   ],
   friday: [
     '¡Viernes! Nada de desplegar a lo loco, ¿eh?',
