@@ -9514,6 +9514,113 @@
     font-weight: 600;
   }
 
+  /* Aprobar desde Skyny: panel junto al flotante con lo que se pide, su riesgo y los botones. */
+  .skyny-approval {
+    position: absolute;
+    top: calc(100% - 16px);
+    left: 0;
+    z-index: 3;
+    display: grid;
+    gap: 8px;
+    width: 280px;
+    max-width: calc(100vw - 32px);
+    padding: 12px 14px;
+    border: var(--border-w) solid var(--border);
+    border-radius: 14px;
+    color: var(--fg);
+    font-size: 13px;
+    background: var(--surface);
+    pointer-events: auto;
+    animation: skyny-approval-in 0.2s ease-out;
+  }
+
+  .skyny-approval[data-side='right'] {
+    right: 0;
+    left: auto;
+  }
+
+  .skyny-approval[data-above] {
+    top: auto;
+    bottom: calc(100% - 28px);
+  }
+
+  .skyny-approval header {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .skyny-approval strong {
+    font-weight: 600;
+  }
+
+  .skyny-approval-close,
+  .skyny-approval-next {
+    display: inline-grid;
+    place-items: center;
+    padding: 2px;
+    border: 0;
+    border-radius: 6px;
+    color: var(--muted);
+    background: none;
+    cursor: pointer;
+  }
+
+  .skyny-approval p {
+    margin: 0;
+  }
+
+  .skyny-approval-action {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--muted);
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+  }
+
+  .skyny-approval-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .skyny-approval-meta span {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+  }
+
+  .skyny-approval-meta [data-risk='HIGH'] {
+    color: var(--bad);
+  }
+
+  .skyny-approval-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .skyny-approval-hint,
+  .skyny-approval-error {
+    color: var(--bad);
+    font-size: 12px;
+  }
+
+  @keyframes skyny-approval-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skyny-approval {
+      animation: none;
+    }
+  }
+
   .floating-skyny[data-away] .floating-skyny-hit {
     pointer-events: none;
   }

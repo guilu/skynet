@@ -13,9 +13,18 @@ vi.mock('./load3d', () => ({
   },
 }))
 vi.mock('./look', () => ({ can3D: () => true }))
+// El panel de aprobar (con su consulta y su navegación) va aparte: aquí solo si sale o no.
+vi.mock('./SkynyApproval', () => ({
+  SkynyApproval: () => <section aria-label="Aprobación pendiente" />,
+}))
 // Lo que cuenta el companion global: sin nada en marcha salvo que el test diga otra cosa.
 const companion = vi.hoisted(() => ({
-  value: { expression: 'calm', activeRuns: [] as unknown[], notices: [] as unknown[] },
+  value: {
+    expression: 'calm',
+    activeRuns: [] as unknown[],
+    notices: [] as unknown[],
+    pendingApprovals: 0,
+  },
 }))
 vi.mock('./context', () => ({ useCompanion: () => companion.value }))
 
@@ -37,7 +46,7 @@ beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false
 })
 beforeEach(() => {
-  companion.value = { expression: 'calm', activeRuns: [], notices: [] }
+  companion.value = { expression: 'calm', activeRuns: [], notices: [], pendingApprovals: 0 }
   coarse = false
   window.matchMedia = ((query: string) => ({
     matches: query === '(pointer: coarse)' ? coarse : false,
@@ -131,6 +140,18 @@ describe('Skyny flotando', () => {
     expect(seen.props.boop).toBe(1)
   })
 
+  it('con algo esperando tu aprobación, tocarlo abre el panel para aprobar', async () => {
+    companion.value = { ...companion.value, expression: 'waiting', pendingApprovals: 1 }
+    await mount()
+    expect(screen.queryByRole('region', { name: 'Aprobación pendiente' })).toBeNull()
+    pointer('pointerdown', 100, 100)
+    pointer('pointerup', 100, 100)
+    expect(screen.getByRole('region', { name: 'Aprobación pendiente' })).toBeInTheDocument()
+    pointer('pointerdown', 100, 100)
+    pointer('pointerup', 100, 100)
+    expect(screen.queryByRole('region', { name: 'Aprobación pendiente' })).toBeNull()
+  })
+
   it('cancelar el gesto lo limpia sin «pop»', async () => {
     await mount()
     pointer('pointerdown', 100, 100, { button: 2 })
@@ -194,6 +215,7 @@ describe('Skyny flotando con un workflow en marcha', () => {
     companion.value = {
       expression: 'running',
       notices: [],
+      pendingApprovals: 0,
       activeRuns: [
         {
           id: 'r1',

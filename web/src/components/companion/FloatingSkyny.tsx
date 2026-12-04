@@ -12,6 +12,7 @@ import { floatBox, floatGesture, floatPos, orbitAfter, type FloatGesture } from 
 import { takeQuip } from './gesture'
 import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { richRunState } from './runLive'
+import { SkynyApproval } from './SkynyApproval'
 import { awaySummary, focusRun, noticeLine, phaseLine, runFill } from './runWatch'
 import type { MicroType } from './three/Skyny3D'
 
@@ -57,13 +58,19 @@ function useViewport() {
  * aprobaciones, fallos, cuando termina) y debajo lleva un tubo de cristal que se va llenando de
  * líquido según avanza. Al volver a la pestaña, resume lo que ha pasado mientras no estabas.
  *
+ * Si algo espera tu aprobación, tocarlo abre un panel a su lado para aprobarlo sin salir de la
+ * página (o abrirlo para verlo entero).
+ *
  * Con `away` (la cortina del chat abierta) se va volando y se desmonta; al cerrarla vuelve.
  * Sin WebGL o con movimiento reducido no sale (el 2D de la barra ya cuenta lo mismo).
  */
 export function FloatingSkyny({ away = false }: { away?: boolean }) {
   const prefs = useCompanionPrefs()
   const [three, setThree] = useState(can3D)
-  const { expression, activeRuns, notices } = useCompanion()
+  const { expression, activeRuns, notices, pendingApprovals = 0 } = useCompanion()
+  // Con algo esperando tu aprobación, tocarlo abre el panel para aprobar desde aquí.
+  const [approvalOpen, setApprovalOpen] = useState(false)
+  if (approvalOpen && (pendingApprovals === 0 || away)) setApprovalOpen(false)
   // La ejecución que sigue: su fase decide el estado (pensando, programando, probando…).
   const run = focusRun(activeRuns)
   const state = useSettledState(run ? richRunState(expression, run, run.stages) : expression)
@@ -269,6 +276,11 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     if (!d.moved) {
       if (!cancelled && d.button === 0 && performance.now() - d.at < CLICK_MS) {
         setBoop((n) => n + 1)
+        if (pendingApprovals > 0) {
+          // Te necesita: el panel para aprobar sin salir de la página.
+          setApprovalOpen((open) => !open)
+          return
+        }
         // Al tocarlo dice por dónde va la ejecución que sigue o, sin ninguna, la siguiente frase:
         // en el scouter o, sin él, en el visor.
         sayOnScouter((run && phaseLine(run)) || takeQuip())
@@ -345,6 +357,13 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
         onLostPointerCapture={(e) => finish(e, false)}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {approvalOpen && (
+        <SkynyApproval
+          side={at.x > 0.5 ? 'right' : 'left'}
+          above={at.y > 0.4}
+          onClose={() => setApprovalOpen(false)}
+        />
+      )}
       {touch && !away && rotateShown > 0 && (
         <button
           type="button"
