@@ -31,6 +31,7 @@ import { AgentActions } from './AgentActions'
 import { RiskPill } from './RiskPill'
 import { headlineAgent } from './headlineAgent'
 import { useAttempt } from '../work/attempts'
+import { REACT } from '../companion/reactions'
 
 /**
  * Cabecera de una ejecución (ADR-0001 §3.5): estado, clave y título; workflow, runner, proveedor,
@@ -90,6 +91,7 @@ export function RunHeader({
     !cancelling && (wholeRun ? run.finishedAt == null : run.currentAgentRunId != null)
   const [confirming, setConfirming] = useState(false)
   const cancel = useMutation({
+    meta: { skyny: REACT.cancelled },
     mutationFn: async () => {
       if (wholeRun) await api.cancelRun(run.id)
       else await api.cancelAgent(run.currentAgentRunId!)

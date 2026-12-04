@@ -7,6 +7,7 @@ import { ErrorMessage } from '../ErrorMessage'
 import { Button } from '../ui/Button'
 import { Sheet } from '../ui/Sheet'
 import { unsupportedReason, useProviders } from '../providers'
+import { REACT } from '../companion/reactions'
 
 type Action = 'retry' | 'fork' | 'cleanup'
 
@@ -157,7 +158,11 @@ function useGoToRun() {
 
 function RetryPanel({ agent, onClose }: { agent: AgentRun; onClose: () => void }) {
   const goTo = useGoToRun()
-  const retry = useMutation({ mutationFn: () => api.retryAgent(agent.id), onSuccess: goTo })
+  const retry = useMutation({
+    meta: { skyny: REACT.retried },
+    mutationFn: () => api.retryAgent(agent.id),
+    onSuccess: goTo,
+  })
   return (
     <div className="action-panel">
       <ul>
@@ -183,7 +188,11 @@ function RetryPanel({ agent, onClose }: { agent: AgentRun; onClose: () => void }
 function ForkPanel({ agent, onClose }: { agent: AgentRun; onClose: () => void }) {
   const goTo = useGoToRun()
   const [text, setText] = useState('')
-  const fork = useMutation({ mutationFn: () => api.forkAgent(agent.id, text), onSuccess: goTo })
+  const fork = useMutation({
+    meta: { skyny: REACT.forked },
+    mutationFn: () => api.forkAgent(agent.id, text),
+    onSuccess: goTo,
+  })
   function submit(e: FormEvent) {
     e.preventDefault()
     if (text.trim()) fork.mutate()

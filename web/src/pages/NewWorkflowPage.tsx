@@ -9,6 +9,7 @@ import { DefinitionEditor } from '../components/workflow/DefinitionEditor'
 import { ImportButton } from '../components/workflow/ImportButton'
 import { ProblemList } from '../components/workflow/ProblemList'
 import { TEMPLATES } from '../components/workflow/templates'
+import { REACT } from '../components/companion/reactions'
 
 /** Alta de un workflow: se escribe (o se importa) el YAML y se guarda como borrador de la v1. */
 export function NewWorkflowPage() {
@@ -37,6 +38,7 @@ export function NewWorkflowPage() {
       )
   }
   const create = useMutation({
+    meta: { skyny: REACT.workflowCreated },
     mutationFn: () => api.createWorkflow(text),
     onSuccess: (detail) => {
       void queryClient.invalidateQueries({ queryKey: ['workflows'] })

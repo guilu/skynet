@@ -7,6 +7,7 @@ import { ErrorMessage } from '../ErrorMessage'
 import { CATEGORY_LABEL, OUTCOME_LABEL } from '../run/findingFormat'
 import { Button } from '../ui/Button'
 import { KIND_LABEL, lessonsKey } from './lessonFormat'
+import { REACT } from '../companion/reactions'
 
 /** Lo que hace aplicarla, según el tipo. */
 const APPLY_LABEL: Record<Lesson['kind'], string> = {
@@ -37,8 +38,13 @@ export function LessonCard({
     setReason('')
     void queryClient.invalidateQueries({ queryKey: lessonsKey })
   }
-  const apply = useMutation({ mutationFn: () => api.applyLesson(l.id, text), onSuccess: done })
+  const apply = useMutation({
+    meta: { skyny: REACT.lessonApplied },
+    mutationFn: () => api.applyLesson(l.id, text),
+    onSuccess: done,
+  })
   const dismiss = useMutation({
+    meta: { skyny: REACT.lessonDismissed },
     mutationFn: () => api.dismissLesson(l.id, reason.trim()),
     onSuccess: done,
   })

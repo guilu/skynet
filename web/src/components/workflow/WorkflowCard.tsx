@@ -11,6 +11,7 @@ import { PHASE_LABEL } from '../graph/layout'
 import { Sheet } from '../ui/Sheet'
 import { overviewChips, plural, providerInfo } from './overview'
 import { VersionPill } from './status'
+import { REACT } from '../companion/reactions'
 
 /** Workflow implícito de la Fase 1, que no se archiva. */
 export const ADHOC = 'adhoc'
@@ -140,6 +141,7 @@ function CardActions({ workflow: w, href }: { workflow: WorkflowSummary; href: s
   const queryClient = useQueryClient()
   const target = { kind: 'workflow' as const, id: w.key }
   const change = useMutation({
+    meta: { skyny: w.archivedAt == null ? REACT.archived : REACT.restored },
     mutationFn: () => (w.archivedAt == null ? api.archive(target) : api.restore(target)),
     onSuccess: () => {
       setOpen(false)

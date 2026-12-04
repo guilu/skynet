@@ -9,6 +9,7 @@ import { ErrorMessage } from '../ErrorMessage'
 import { Button } from '../ui/Button'
 import { Sheet } from '../ui/Sheet'
 import { describeCounts } from './counts'
+import { REACT, archiveReaction } from '../companion/reactions'
 
 /** Textos de cada cosa: los runners no se archivan, se «olvidan». */
 const WORDS: Record<ArchiveTarget['kind'], { archive: string; restore: string; noun: string }> = {
@@ -50,6 +51,7 @@ export function ArchiveMenu({
   const refresh = useRefreshAll()
   const [deleting, setDeleting] = useState(false)
   const change = useMutation({
+    meta: { skyny: archiveReaction },
     mutationFn: (action: 'archive' | 'restore') =>
       action === 'archive' ? api.archive(target) : api.restore(target),
     onSuccess: () => refresh(),
@@ -146,7 +148,11 @@ function DeletePanel({
     mutationFn: () => api.cleanupWorkspaces(target),
     onSuccess: () => void preview.refetch(),
   })
-  const remove = useMutation({ mutationFn: () => api.delete(target), onSuccess: onDeleted })
+  const remove = useMutation({
+    meta: { skyny: REACT.deleted },
+    mutationFn: () => api.delete(target),
+    onSuccess: onDeleted,
+  })
   const data = preview.data
   const canCleanup = target.kind !== 'repository' && target.kind !== 'runner'
 
@@ -228,7 +234,11 @@ export function ArchivedBanner({
 }) {
   const words = WORDS[target.kind]
   const refresh = useRefreshAll()
-  const restore = useMutation({ mutationFn: () => api.restore(target), onSuccess: () => refresh() })
+  const restore = useMutation({
+    meta: { skyny: REACT.restored },
+    mutationFn: () => api.restore(target),
+    onSuccess: () => refresh(),
+  })
   return (
     <div className="archived-banner" role="status">
       <Archive size={20} strokeWidth={2.25} aria-hidden="true" />
@@ -307,6 +317,7 @@ export function BulkRunActions({
   const refresh = useRefreshAll()
   const [confirming, setConfirming] = useState(false)
   const run = useMutation({
+    meta: { skyny: archiveReaction },
     mutationFn: async (action: 'archive' | 'restore' | 'delete'): Promise<BulkResult> => {
       const result: BulkResult = { done: 0, failures: [] }
       for (const r of runs) {
