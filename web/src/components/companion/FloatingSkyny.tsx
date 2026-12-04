@@ -22,6 +22,7 @@ import {
 import { takeQuip } from './gesture'
 import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { richRunState } from './runLive'
+import { useDaySummary } from './daySummary'
 import { SkynyApproval } from './SkynyApproval'
 import { SkynyOrbit } from './SkynyOrbit'
 import {
@@ -56,6 +57,8 @@ const ROTATE_SHOW_MS = 3_000
 /** Los avisos por los que vuela a la campana. */
 const FLY_KINDS = new Set(['approval', 'input', 'success', 'error'])
 const NO_WARNINGS: QuotaWarning[] = []
+/** El resumen del día es largo: se queda más rato en la pantalla. */
+const DAY_SAY_MS = 12_000
 
 function useViewport() {
   const read = () => ({ w: window.innerWidth, h: window.innerHeight })
@@ -84,6 +87,9 @@ function useViewport() {
  * Con más de una ejecución en marcha, las demás orbitan a su alrededor como mini Skyny (cada una
  * con la cara de su estado; tocarla abre su ejecución) y, al terminar, se despiden: la que falla
  * cae en rojo y la que sale bien salta y se va.
+ *
+ * La primera vez que sale cada día saluda y resume cómo han ido las últimas 24 horas y lo que te
+ * espera ahora.
  *
  * Habla también del gasto: al terminar una ejecución dice lo que ha costado (dinero y cuota), avisa
  * cuando una se pausa por la cuota y, si un CLI empieza a ir justo de cuota, lo dice con un suspiro;
@@ -202,6 +208,18 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [away])
+
+  // El primer rato de cada día, al llegar, saluda y resume las últimas 24 h y lo que hay ahora.
+  const day = useDaySummary(prefs.floating && three && !away, pendingApprovals, activeRuns.length)
+  const { line: dayLine, done: dayDone } = day
+  useEffect(() => {
+    if (!dayLine) return
+    const timer = window.setTimeout(() => {
+      sayOnScouter(dayLine, DAY_SAY_MS, 'wave')
+      dayDone()
+    }, FLOAT_ENTER_MS + 400)
+    return () => window.clearTimeout(timer)
+  }, [dayLine, dayDone])
 
   // Bosteza suavemente de vez en cuando si lleva rato en reposo.
   useEffect(() => {

@@ -31,6 +31,9 @@ const companion = vi.hoisted(() => ({
   },
 }))
 vi.mock('./context', () => ({ useCompanion: () => companion.value }))
+// El resumen del día pide métricas a la API: aquí lo dice el test.
+const day = vi.hoisted(() => ({ line: null as string | null, done: () => {} }))
+vi.mock('./daySummary', () => ({ useDaySummary: () => day }))
 
 let coarse = false
 beforeAll(() => {
@@ -51,6 +54,8 @@ beforeAll(() => {
 })
 beforeEach(() => {
   companion.value = { expression: 'calm', activeRuns: [], notices: [], pendingApprovals: 0 }
+  day.line = null
+  day.done = () => {}
   coarse = false
   window.matchMedia = ((query: string) => ({
     matches: query === '(pointer: coarse)' ? coarse : false,
@@ -236,6 +241,21 @@ describe('Skyny vuela a la campana', () => {
     expect(box()).not.toHaveAttribute('data-flying')
     expect(bell).not.toHaveAttribute('data-skyny')
     bell.remove()
+  })
+})
+
+describe('Skyny resume el día', () => {
+  it('al llegar dice el resumen con un saludo y lo da por dicho', async () => {
+    vi.useFakeTimers()
+    act(() => clearScouter())
+    const done = vi.fn()
+    day.line = '¡Buenos días! Todo tranquilo.'
+    day.done = done
+    await mount()
+    expect(done).not.toHaveBeenCalled()
+    act(() => void vi.advanceTimersByTime(5_000))
+    expect(done).toHaveBeenCalledTimes(1)
+    expect((seen.props.say as { text: string }).text).toBe('¡BUENOS DÍAS! TODO TRANQUILO.')
   })
 })
 
