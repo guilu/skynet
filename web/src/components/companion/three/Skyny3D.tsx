@@ -81,6 +81,7 @@ export default function Skyny3D({
   scouter,
   scouterZoom = true,
   orbit,
+  tube,
   onFail,
 }: {
   state?: SkynyState
@@ -119,6 +120,11 @@ export default function Skyny3D({
   scouterZoom?: boolean
   /** Hacia dónde está girado (radianes): `yaw` sobre el eje Y y `pitch` sobre el X (flotante). */
   orbit?: { yaw: number; pitch: number }
+  /**
+   * Tubo de progreso debajo de Skyny (flotante): lo lleno que está (0 a 1) y en cuántas fases se
+   * parte. El líquido llega con un muelle; con null se vacía y se esconde.
+   */
+  tube?: { value: number; steps: number } | null
   onFail: () => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -145,6 +151,7 @@ export default function Skyny3D({
     scouter,
     scouterZoom,
     orbit,
+    tube,
   })
   useEffect(() => {
     fail.current = onFail
@@ -163,6 +170,7 @@ export default function Skyny3D({
       scouter,
       scouterZoom,
       orbit,
+      tube,
     }
   })
   const isLive = live !== undefined
@@ -203,6 +211,7 @@ export default function Skyny3D({
       skyny.setState(first.state, { message: first.live.message })
     } else if (first.state !== 'calm') skyny.setState(first.state)
     if (first.orbit) skyny.setOrbit(first.orbit.yaw, first.orbit.pitch)
+    if (first.tube) skyny.setTube(first.tube.value, first.tube.steps)
     if (first.stage) moveStage(skyny, first.stage)
     if (!first.paused) skyny.play()
 
@@ -329,6 +338,12 @@ export default function Skyny3D({
   useEffect(() => {
     scene.current?.setScouterText(scouter ?? '', latest.current.scouterZoom)
   }, [scouter])
+
+  const tubeValue = tube ? tube.value : null
+  const tubeSteps = tube?.steps ?? 0
+  useEffect(() => {
+    scene.current?.setTube(tubeValue, tubeSteps)
+  }, [tubeValue, tubeSteps])
 
   useEffect(() => {
     scene.current?.setHat(hat)

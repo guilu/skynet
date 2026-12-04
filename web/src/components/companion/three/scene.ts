@@ -22,6 +22,7 @@ const SCROLL_SPEED = 460
 const SCROLL_SCALE = 1.1
 import { skynySound } from './sound'
 import { createExtras, type BackKind, type FaceKind, type HatKind } from './extras'
+import { ProgressTube } from './tube'
 import type { SkynyState } from './states'
 import type { SkynyColors } from './tokens'
 
@@ -181,6 +182,14 @@ export class SkynyScene {
 
     this.model.root.add(this.accessory, this.pulseGroup)
     this.scene.add(this.model.root, this.model.floor, this.shockRings)
+    // El tubo de progreso de la ejecución que sigue (Skyny flotante): vacío y escondido hasta que hay una.
+    this.tube = new ProgressTube({
+      liquid: colors.glow,
+      ring: colors.glow,
+      collar: colors.node,
+      dark: colors.dark,
+    })
+    this.scene.add(this.tube.group)
 
     // Luz frontal reactiva acoplada al visor (Visor Subsurface Light)
     this.visorLight = new THREE.PointLight(0x49c2ff, 0, 2.2)
@@ -491,6 +500,12 @@ export class SkynyScene {
 
   setColors(colors: SkynyColors) {
     this.colors = colors
+    this.tube?.setColors({
+      liquid: colors.glow,
+      ring: colors.glow,
+      collar: colors.node,
+      dark: colors.dark,
+    })
     const floorMat = this.model.floor.material
     if (floorMat.map) floorMat.map.dispose()
 
@@ -647,6 +662,10 @@ export class SkynyScene {
   setProgress(done: number | null, total = 0) {
     this.progress = done === null ? null : [done, total]
     this.drawnKey = ''
+  }
+  /** El tubo de progreso: lo lleno que está (0 a 1) y en cuántas fases se parte; null lo esconde. */
+  setTube(value: number | null, steps = 0) {
+    this.tube.set(value, steps)
   }
   setCompact(v: boolean) {
     this.compact = v
@@ -3548,6 +3567,7 @@ export class SkynyScene {
       squashY * stageScale,
       (1 / Math.sqrt(squashY)) * stageScale,
     )
+    this.tube.update(now, animate, root.position.x, stageScale)
     // Ya se fue: ni el puntito en el horizonte.
     // Fuera de escena, o esperando a entrar (`enter({ delay })`), no se ve.
     const waiting = this.stageTransition?.mode === 'enter' && now < this.stageTransition.at

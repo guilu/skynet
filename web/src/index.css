@@ -9251,6 +9251,10 @@
     height: 220px;
   }
 
+  .companion-preview-name {
+    display: none;
+  }
+
   .companion-moves {
     display: flex;
     flex-wrap: wrap;
@@ -9278,6 +9282,59 @@
     gap: 4px;
     font-size: 0.85rem;
     color: var(--muted);
+  }
+
+  /* Color en reposo: muestras redondas con el tono de cada estado y una para un color propio. */
+  .companion-calm {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  .companion-calm [role='radiogroup'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .companion-calm-swatch {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: var(--border-w) solid color-mix(in srgb, var(--fg) 14%, transparent);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .companion-calm-swatch[aria-checked='true'],
+  .companion-calm-swatch[data-checked] {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* El color propio: un arcoíris hasta que eliges uno; el selector del navegador va encima, invisible. */
+  .companion-calm-custom {
+    background: conic-gradient(
+      var(--skyny-3d-error),
+      var(--skyny-3d-waiting),
+      var(--skyny-3d-success),
+      var(--skyny-3d-routing),
+      var(--skyny-3d-calm),
+      var(--skyny-3d-thinking),
+      var(--skyny-3d-error)
+    );
+  }
+
+  .companion-calm-custom input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
   }
 
   .companion-outfit .hint {
@@ -9339,10 +9396,39 @@
   }
 
   @media (max-width: 640px) {
+    /*
+     * La vista previa se queda fija bajo la barra superior mientras bajas por los estados: así
+     * ves a Skyny al elegir uno. Con `display: contents`, el escenario no la encierra y puede
+     * pegarse durante toda la sección.
+     */
     .companion-stage {
-      grid-template-columns: minmax(0, 1fr);
-      justify-items: center;
+      display: contents;
       text-align: center;
+    }
+
+    .companion-stage > div:last-child {
+      margin-bottom: var(--space-4);
+      text-align: center;
+    }
+
+    .companion-preview {
+      position: sticky;
+      top: var(--topbar-h);
+      z-index: 3;
+      grid-template-rows: 1fr auto;
+      width: auto;
+      height: 196px;
+      margin: 0 -24px var(--space-3);
+      padding-bottom: 8px;
+      border-bottom: var(--border-w) solid var(--border);
+      background: var(--surface);
+    }
+
+    .companion-preview-name {
+      display: block;
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
     }
 
     .companion-moves {
@@ -9394,24 +9480,31 @@
   }
 
   /* Móvil: «Girar» cambia lo que hace arrastrar con un dedo (mover ↔ girar). */
+  /* Solo el icono, en la esquina: sale un momento al tocar o arrastrar a Skyny (móvil). */
   .floating-skyny-rotate {
     position: absolute;
-    bottom: 2px;
-    left: 50%;
+    right: 6px;
+    bottom: 6px;
     z-index: 2;
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-    min-height: 28px;
-    padding: 2px 10px;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
     border: var(--border-w) solid var(--border);
     border-radius: 999px;
     color: var(--muted);
     font: inherit;
-    font-size: 12px;
     background: var(--surface);
-    transform: translateX(-50%);
     pointer-events: auto;
+    animation: floating-skyny-rotate-in 0.2s ease-out;
+  }
+
+  @keyframes floating-skyny-rotate-in {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
   }
 
   .floating-skyny-rotate[aria-pressed='true'] {
@@ -9419,57 +9512,6 @@
     color: var(--primary-ink);
     background: var(--primary-soft);
     font-weight: 600;
-  }
-
-  /* Modo paseo: qué estado enseña y para qué sirve, encima (o debajo) de Skyny. */
-  .floating-skyny-tour {
-    position: absolute;
-    top: calc(100% - 16px);
-    left: 0;
-    z-index: 2;
-    display: grid;
-    gap: 2px;
-    width: max-content;
-    max-width: 240px;
-    margin: 0;
-    padding: 8px 12px;
-    border: var(--border-w) solid var(--border);
-    border-radius: 12px;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.35;
-    background: var(--surface);
-    pointer-events: none;
-    animation: floating-skyny-tour-in 0.3s ease-out;
-  }
-
-  .floating-skyny-tour b {
-    color: var(--fg);
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .floating-skyny-tour[data-side='right'] {
-    right: 0;
-    left: auto;
-  }
-
-  .floating-skyny-tour[data-above] {
-    top: auto;
-    bottom: calc(100% - 28px);
-  }
-
-  @keyframes floating-skyny-tour-in {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .floating-skyny-tour {
-      animation: none;
-    }
   }
 
   .floating-skyny[data-away] .floating-skyny-hit {

@@ -48,7 +48,12 @@ function readCollapsed(): boolean {
  * inferior con un cajón para el resto.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
+  // En Ajustes › Companion ya está la vista previa de Skyny: el flotante se va para no repetirlo.
+  const companionSettings =
+    pathname === '/settings' &&
+    (new URLSearchParams(search).get('tab') === 'companion' ||
+      (hash === '#companion' && !new URLSearchParams(search).has('tab')))
   const [theme, setTheme] = useTheme()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -196,8 +201,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </main>
           <MobileNav />
-          {/* Skyny 3D en su capa, por encima de la página; se va volando al abrir la cortina. */}
-          <FloatingSkyny away={curtain.away} />
+          {/* Skyny 3D en su capa, por encima de la página; se va volando al abrir la cortina y en
+              Ajustes › Companion. */}
+          <FloatingSkyny away={curtain.away || companionSettings} />
           {paletteOpen && (
             <Suspense fallback={null}>
               <CommandPalette open onOpenChange={setPaletteOpen} onTheme={setTheme} />

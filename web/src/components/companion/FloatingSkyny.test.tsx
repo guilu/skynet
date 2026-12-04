@@ -2,8 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FloatingSkyny } from './FloatingSkyny'
 import { floatGesture, orbitAfter } from './float'
-import { resetCompanionPrefsCache, setCompanionPrefs } from './prefs'
-import { TOUR_IDLE_MS, TOUR_STEP_MS, TOUR_STOPS } from './tour'
+import { resetCompanionPrefsCache } from './prefs'
 
 // Lo que recibe el Skyny 3D (sin three): la orientación y los «pop».
 const seen = vi.hoisted(() => ({ props: {} as Record<string, unknown> }))
@@ -14,7 +13,11 @@ vi.mock('./load3d', () => ({
   },
 }))
 vi.mock('./look', () => ({ can3D: () => true }))
-vi.mock('./context', () => ({ useCompanion: () => ({ expression: 'calm' }) }))
+// Lo que cuenta el companion global: sin nada en marcha salvo que el test diga otra cosa.
+const companion = vi.hoisted(() => ({
+  value: { expression: 'calm', activeRuns: [] as unknown[], notices: [] as unknown[] },
+}))
+vi.mock('./context', () => ({ useCompanion: () => companion.value }))
 
 let coarse = false
 beforeAll(() => {
@@ -34,6 +37,7 @@ beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false
 })
 beforeEach(() => {
+  companion.value = { expression: 'calm', activeRuns: [], notices: [] }
   coarse = false
   window.matchMedia = ((query: string) => ({
     matches: query === '(pointer: coarse)' ? coarse : false,
@@ -141,8 +145,8 @@ describe('Skyny flotando', () => {
     coarse = true
     await mount()
     const touch = { pointerType: 'touch' }
-    const turn = screen.getByRole('button', { name: 'Girar' })
-    expect(turn).toHaveAttribute('aria-pressed', 'false')
+    // Escondido hasta que lo tocas o lo arrastras; entonces sale solo el icono.
+    expect(screen.queryByRole('button', { name: 'Girar' })).toBeNull()
 
     const left = box().style.left
     pointer('pointerdown', 100, 100, touch)
@@ -151,6 +155,9 @@ describe('Skyny flotando', () => {
     expect(box().style.left).not.toBe(left)
     expect(seen.props.orbit).toEqual({ yaw: 0, pitch: 0 })
 
+    const turn = screen.getByRole('button', { name: 'Girar' })
+    expect(turn).toHaveAttribute('aria-pressed', 'false')
+    expect(turn).toHaveTextContent('')
     fireEvent.click(turn)
     expect(turn).toHaveAttribute('aria-pressed', 'true')
     const moved = box().style.left
@@ -165,40 +172,50 @@ describe('Skyny flotando', () => {
     expect(seen.props.boop).toBe(1)
   })
 
+  it('«Girar» se vuelve a esconder a los pocos segundos', async () => {
+    coarse = true
+    vi.useFakeTimers()
+    await mount()
+    pointer('pointerdown', 100, 100, { pointerType: 'touch' })
+    pointer('pointerup', 100, 100, { pointerType: 'touch' })
+    expect(screen.getByRole('button', { name: 'Girar' })).toBeInTheDocument()
+    act(() => void vi.advanceTimersByTime(3_000))
+    expect(screen.queryByRole('button', { name: 'Girar' })).toBeNull()
+  })
+
   it('sin pantalla táctil no enseña «Girar»', async () => {
     await mount()
     expect(screen.queryByRole('button', { name: 'Girar' })).toBeNull()
   })
 })
 
-describe('modo paseo', () => {
-  const caption = () => document.querySelector('.floating-skyny-tour')
-
-  it('sin nada que contar un rato enseña otro estado con su rótulo; tocarlo lo corta', async () => {
-    vi.useFakeTimers()
+describe('Skyny flotando con un workflow en marcha', () => {
+  it('hace lo que hace su fase y lleva el tubo con lo que lleva', async () => {
+    companion.value = {
+      expression: 'running',
+      notices: [],
+      activeRuns: [
+        {
+          id: 'r1',
+          workItemKey: 'DEMO-9',
+          status: 'RUNNING',
+          createdAt: '2026-12-01T10:00:00Z',
+          startedAt: '2026-12-01T10:00:00Z',
+          currentStageRunId: 's2',
+          stages: [
+            { id: 's1', stageKey: 'plan', name: null, status: 'SUCCEEDED', startedAt: null },
+            { id: 's2', stageKey: 'tests', name: 'Tests', status: 'RUNNING', startedAt: null },
+          ],
+        },
+      ],
+    }
     await mount()
-    expect(seen.props.state).toBe('calm')
-    expect(caption()).toBeNull()
-    act(() => void vi.advanceTimersByTime(TOUR_IDLE_MS))
-    const first = TOUR_STOPS.find((s) => s.state === seen.props.state)!
-    expect(first).toBeDefined()
-    expect(caption()).toHaveTextContent(first.label)
-    expect(caption()).toHaveTextContent(first.when)
-    act(() => void vi.advanceTimersByTime(TOUR_STEP_MS))
-    expect(seen.props.state).not.toBe(first.state)
-
-    pointer('pointerdown', 100, 100)
-    expect(seen.props.state).toBe('calm')
-    expect(caption()).toBeNull()
-    pointer('pointerup', 100, 100)
+    expect(seen.props.state).toBe('testing')
+    expect(seen.props.tube).toEqual({ value: 0.5, steps: 2 })
   })
 
-  it('sin el modo paseo en Ajustes se queda en reposo', async () => {
-    setCompanionPrefs({ tour: false })
-    vi.useFakeTimers()
+  it('sin nada en marcha no hay tubo', async () => {
     await mount()
-    act(() => void vi.advanceTimersByTime(TOUR_IDLE_MS * 2))
-    expect(seen.props.state).toBe('calm')
-    expect(caption()).toBeNull()
+    expect(seen.props.tube).toBeNull()
   })
 })
