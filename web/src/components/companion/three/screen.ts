@@ -57,6 +57,9 @@ export const LED_GLYPHS: Record<string, string> = {
   '¿': 'M22 0 H22.01 M22 18 C22 30 0 32 0 46 C0 66 38 66 42 48',
   '(': 'M22 0 C4 18 4 42 22 60',
   ')': 'M2 0 C20 18 20 42 2 60',
+  // Para la cuota y el coste: «92 %», «0,42 US$».
+  '%': 'M9 2 C17 2 17 18 9 18 C1 18 1 2 9 2 Z M44 0 L4 60 M39 42 C47 42 47 58 39 58 C31 58 31 42 39 42 Z',
+  $: 'M44 10 C30 -2 4 2 6 18 C8 32 42 26 42 44 C42 60 14 62 2 50 M24 -8 V68',
 }
 
 /** Vocales con tilde: la letra y un trazo encima. */

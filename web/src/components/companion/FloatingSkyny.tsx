@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState, type PointerEvent } from 'react'
+import type { QuotaWarning } from '../../api'
 import { useMediaQuery } from '../../useMediaQuery'
 import { useNow } from '../../useNow'
 import { Icon } from '../icons/Icon'
@@ -23,7 +24,16 @@ import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { richRunState } from './runLive'
 import { SkynyApproval } from './SkynyApproval'
 import { SkynyOrbit } from './SkynyOrbit'
-import { awaySummary, focusRun, noticeLine, phaseLine, runFill } from './runWatch'
+import {
+  awaySummary,
+  focusRun,
+  noticeLine,
+  phaseLine,
+  quotaKey,
+  quotaLine,
+  runFill,
+  tightestQuota,
+} from './runWatch'
 import type { MicroType } from './three/Skyny3D'
 
 /** Lo que mide Skyny flotando, y el margen con los bordes de la pantalla. */
@@ -45,6 +55,7 @@ const CLICK_MS = 320
 const ROTATE_SHOW_MS = 3_000
 /** Los avisos por los que vuela a la campana. */
 const FLY_KINDS = new Set(['approval', 'input', 'success', 'error'])
+const NO_WARNINGS: QuotaWarning[] = []
 
 function useViewport() {
   const read = () => ({ w: window.innerWidth, h: window.innerHeight })
@@ -74,6 +85,10 @@ function useViewport() {
  * con la cara de su estado; tocarla abre su ejecución) y, al terminar, se despiden: la que falla
  * cae en rojo y la que sale bien salta y se va.
  *
+ * Habla también del gasto: al terminar una ejecución dice lo que ha costado (dinero y cuota), avisa
+ * cuando una se pausa por la cuota y, si un CLI empieza a ir justo de cuota, lo dice con un suspiro;
+ * tocarlo sin nada en marcha cuenta cómo va la cuota más apurada.
+ *
  * Si algo espera tu aprobación, tocarlo abre un panel a su lado para aprobarlo sin salir de la
  * página (o abrirlo para verlo entero).
  *
@@ -83,7 +98,13 @@ function useViewport() {
 export function FloatingSkyny({ away = false }: { away?: boolean }) {
   const prefs = useCompanionPrefs()
   const [three, setThree] = useState(can3D)
-  const { expression, activeRuns, notices, pendingApprovals = 0 } = useCompanion()
+  const {
+    expression,
+    activeRuns,
+    notices,
+    pendingApprovals = 0,
+    quotaWarnings = NO_WARNINGS,
+  } = useCompanion()
   // Con algo esperando tu aprobación, tocarlo abre el panel para aprobar desde aquí.
   const [approvalOpen, setApprovalOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -210,6 +231,15 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     if (line && !away) sayOnScouter(line, undefined, 'nod')
   }
 
+  // Una cuota que empieza a ir justa (no las que ya iban al cargar): lo dice con un suspiro.
+  const [toldQuota, setToldQuota] = useState(() => new Set(quotaWarnings.map(quotaKey)))
+  const freshQuota = quotaWarnings.filter((w) => !toldQuota.has(quotaKey(w)))
+  if (freshQuota.length > 0) {
+    setToldQuota(new Set([...toldQuota, ...freshQuota.map(quotaKey)]))
+    const worst = tightestQuota(freshQuota)
+    if (worst && !away) sayOnScouter(quotaLine(worst, now), undefined, 'sigh')
+  }
+
   // El tubo: lo que lleva la ejecución; al terminar bien se queda lleno mientras lo celebra.
   const [steps, setSteps] = useState(0)
   if (run && run.stages.length !== steps) setSteps(run.stages.length)
@@ -330,9 +360,12 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
           setApprovalOpen((open) => !open)
           return
         }
-        // Al tocarlo dice por dónde va la ejecución que sigue o, sin ninguna, la siguiente frase:
-        // en el scouter o, sin él, en el visor.
-        sayOnScouter((run && phaseLine(run)) || takeQuip())
+        // Al tocarlo dice por dónde va la ejecución que sigue, cómo va la cuota más apurada o, sin
+        // nada de eso, la siguiente frase: en el scouter o, sin él, en el visor.
+        const tight = tightestQuota(quotaWarnings)
+        sayOnScouter(
+          (run && phaseLine(run)) || (tight && quotaLine(tight, Date.now())) || takeQuip(),
+        )
       }
       return
     }

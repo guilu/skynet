@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { FloatingSkyny } from './FloatingSkyny'
 import { floatGesture, orbitAfter } from './float'
 import { resetCompanionPrefsCache } from './prefs'
+import { clearScouter } from './scouter'
 
 // Lo que recibe el Skyny 3D (sin three): la orientación y los «pop».
 const seen = vi.hoisted(() => ({ props: {} as Record<string, unknown> }))
@@ -235,6 +236,48 @@ describe('Skyny vuela a la campana', () => {
     expect(box()).not.toHaveAttribute('data-flying')
     expect(bell).not.toHaveAttribute('data-skyny')
     bell.remove()
+  })
+})
+
+describe('Skyny habla de la cuota', () => {
+  const warning = {
+    runnerId: 'w1',
+    runnerName: 'omarchy',
+    provider: 'claude-code',
+    providerName: 'Claude Code',
+    bucket: 'default',
+    label: null,
+    window: 'five_hour',
+    usedFraction: 0.92,
+    pace: null,
+    resetsAt: null,
+    reason: 'limit',
+  }
+  const said = () => String((seen.props.say as { text?: string } | null)?.text ?? '')
+
+  it('cuando una cuota empieza a ir justa lo dice; la que ya iba al cargar, no', async () => {
+    act(() => clearScouter())
+    companion.value = { ...companion.value, quotaWarnings: [warning] } as typeof companion.value
+    const view = render(<FloatingSkyny />)
+    await act(async () => {})
+    expect(said()).toBe('')
+    companion.value = {
+      ...companion.value,
+      quotaWarnings: [warning, { ...warning, provider: 'codex', usedFraction: 0.95 }],
+    } as typeof companion.value
+    view.rerender(<FloatingSkyny />)
+    await act(async () => {})
+    expect(said()).toBe('CODEX VA JUSTO: 95 % DE 5 H')
+  })
+
+  it('al tocarlo sin nada en marcha cuenta cómo va la cuota más apurada', async () => {
+    act(() => clearScouter())
+    companion.value = { ...companion.value, quotaWarnings: [warning] } as typeof companion.value
+    await mount()
+    pointer('pointerdown', 100, 100)
+    pointer('pointerup', 100, 100)
+    await act(async () => {})
+    expect(said()).toBe('CLAUDE VA JUSTO: 92 % DE 5 H')
   })
 })
 

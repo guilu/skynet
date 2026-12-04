@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { api, type Run, type RunPage, type StoredEvent } from '../../api'
+import { api, type QuotaWarning, type Run, type RunPage, type StoredEvent } from '../../api'
 import { useNow } from '../../useNow'
 import type { StreamState } from '../../useEventStream'
 import { CompanionContext, type CompanionContextValue } from './context'
@@ -34,6 +34,9 @@ const viewedRun = (pathname: string) => /^\/runs\/([^/]+)/.exec(pathname)?.[1] ?
  * El companion global: un único stream SSE para toda la web (solo lo nuevo y solo los tipos que
  * importan), las ejecuciones en marcha, las aprobaciones pendientes, la campana y los avisos.
  */
+/** Sin avisos de cuota: la misma lista siempre, para no cambiar el contexto en cada render. */
+const NO_WARNINGS: QuotaWarning[] = []
+
 export function CompanionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const { pathname } = useLocation()
@@ -254,6 +257,7 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
     streamState,
     gesture,
     quotaTight: (dashboard.data?.quotaWarnings.length ?? 0) > 0,
+    quotaWarnings: dashboard.data?.quotaWarnings ?? NO_WARNINGS,
   }
   return <CompanionContext.Provider value={value}>{children}</CompanionContext.Provider>
 }

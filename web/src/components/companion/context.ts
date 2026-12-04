@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Run } from '../../api'
+import type { QuotaWarning, Run } from '../../api'
 import type { StreamState } from '../../useEventStream'
 import type { Gesture } from './gesture'
 import type { Notice, Toast } from './notices'
@@ -23,6 +23,8 @@ export interface CompanionContextValue {
   gesture: Gesture | null
   /** Alguna cuota de un CLI va justa: la mascota suda. */
   quotaTight: boolean
+  /** Las cuotas que van justas (las mismas que avisan en el Dashboard y en Uso). */
+  quotaWarnings?: QuotaWarning[]
 }
 
 export const CompanionContext = createContext<CompanionContextValue | null>(null)

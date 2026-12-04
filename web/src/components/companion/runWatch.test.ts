@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { Run, StageRun } from '../../api'
+import type { QuotaWarning, Run, StageRun } from '../../api'
 import type { Notice } from './notices'
-import { awaySummary, focusRun, noticeLine, phaseLine, runFill } from './runWatch'
+import {
+  awaySummary,
+  focusRun,
+  noticeLine,
+  phaseLine,
+  quotaLine,
+  runFill,
+  tightestQuota,
+} from './runWatch'
 
 const stage = (id: string, status: StageRun['status'], extra: Partial<StageRun> = {}) =>
   ({ id, stageKey: id, name: null, status, startedAt: null, ...extra }) as StageRun
@@ -71,7 +79,19 @@ describe('ejecución que sigue Skyny', () => {
     })
     expect(noticeLine(notice('success'))?.micro).toBe('celebrate')
     expect(noticeLine(notice('error'))?.micro).toBe('sigh')
-    expect(noticeLine(notice('limit'))).toBeNull()
+    expect(noticeLine({ ...notice('success'), spent: '0,42 US$ · 14 % de 5 h' })?.text).toBe(
+      '¡DEMO-9 listo! Ha gastado 0,42 US$ · 14 % de 5 h',
+    )
+    expect(
+      noticeLine({
+        ...notice('limit'),
+        title: 'Pausada por la cuota de Claude Code',
+        body: 'DEMO-9 · sigue a las 16:04',
+      }),
+    ).toEqual({
+      text: 'Pausada por la cuota de Claude Code: DEMO-9 · sigue a las 16:04',
+      micro: 'sigh',
+    })
     const list = [
       notice('success', 5),
       notice('success', 6),
@@ -81,5 +101,49 @@ describe('ejecución que sigue Skyny', () => {
     ]
     expect(awaySummary(list, 5)).toBe('Mientras no estabas: 2 terminadas, 1 fallida, 1 te espera')
     expect(awaySummary(list, 100)).toBeNull()
+  })
+})
+
+describe('Skyny y la cuota', () => {
+  const warning = (extra: Partial<QuotaWarning> = {}) =>
+    ({
+      runnerId: 'w1',
+      provider: 'claude-code',
+      bucket: 'default',
+      label: null,
+      window: 'five_hour',
+      usedFraction: 0.92,
+      pace: null,
+      resetsAt: null,
+      reason: 'limit',
+      ...extra,
+    }) as QuotaWarning
+
+  it('dice cómo va una cuota justa y, si es hoy, a qué hora se renueva', () => {
+    const now = Date.parse('2026-12-04T10:00:00Z')
+    expect(quotaLine(warning(), now)).toBe('Claude va justo: 92 % de 5 h')
+    const at = '2026-12-04T12:30:00Z'
+    const clock = new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+    expect(quotaLine(warning({ resetsAt: at }), now)).toBe(
+      `Claude va justo: 92 % de 5 h, se renueva a las ${clock}`,
+    )
+    expect(
+      quotaLine(
+        warning({ provider: 'codex', window: 'seven_day', reason: 'pace', usedFraction: 0.61 }),
+        now,
+      ),
+    ).toBe('Codex va rápido: 61 % semanal')
+    expect(quotaLine(warning({ resetsAt: '2026-12-06T10:00:00Z' }), now)).toBe(
+      'Claude va justo: 92 % de 5 h',
+    )
+  })
+
+  it('la más apurada: antes las que están al límite que las que van rápido', () => {
+    const pace = warning({ reason: 'pace', usedFraction: 0.99 })
+    const limit = warning({ provider: 'codex', usedFraction: 0.91 })
+    const worse = warning({ provider: 'antigravity', usedFraction: 0.97 })
+    expect(tightestQuota([pace, limit, worse])).toBe(worse)
+    expect(tightestQuota([pace])).toBe(pace)
+    expect(tightestQuota([])).toBeNull()
   })
 })

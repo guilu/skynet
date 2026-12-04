@@ -72,6 +72,15 @@ describe('noticeFor', () => {
     expect(notice).toMatchObject({ kind, title, runKey: run.workItemKey })
   })
 
+  it('al terminar bien guarda lo que ha gastado: dinero y cuota', () => {
+    const done = noticeFor(event('workflow.status.changed', { status: 'SUCCEEDED' }), run, NOW)
+    expect(done?.spent).toBe('0,0574 US$ · 2 % de 5 h')
+    const free = { ...run, totals: { ...run.totals, costUsd: null, quota: [] } }
+    expect(
+      noticeFor(event('workflow.status.changed', { status: 'SUCCEEDED' }), free, NOW),
+    ).not.toHaveProperty('spent')
+  })
+
   it.each([
     ['agent.status.changed', { status: 'THINKING' }],
     ['agent.status.changed', { status: 'EXECUTING' }],

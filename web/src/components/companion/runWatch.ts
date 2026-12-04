@@ -1,7 +1,8 @@
 // Skyny flotante y las ejecuciones en marcha: cuál sigue, cuánto lleva (el tubo que se llena) y
 // lo que dice en su pantalla cuando pasa algo, para que se vea qué hacen los workflows sin salir
 // de la página en la que estás.
-import type { Run } from '../../api'
+import type { QuotaWarning, Run } from '../../api'
+import { formatPercent, shortProvider } from '../usage/quotaFormat'
 import type { Notice } from './notices'
 import type { MicroType } from './three/Skyny3D'
 
@@ -64,11 +65,17 @@ export function noticeLine(notice: Notice): { text: string; micro: MicroType } |
     case 'input':
       return { text: `${key} te pregunta algo`, micro: 'curious' }
     case 'success':
-      return { text: `¡${key} listo!`, micro: 'celebrate' }
+      return {
+        text: notice.spent ? `¡${key} listo! Ha gastado ${notice.spent}` : `¡${key} listo!`,
+        micro: 'celebrate',
+      }
     case 'error':
       return { text: `Vaya, ${key} ha fallado`, micro: 'sigh' }
     case 'started':
       return { text: `¡A trabajar! Arranca ${key}`, micro: 'salute' }
+    case 'limit':
+      // Pausada por la cuota, al límite o con la reserva: lo que dice el aviso, con un suspiro.
+      return { text: notice.body ? `${notice.title}: ${notice.body}` : notice.title, micro: 'sigh' }
     default:
       return null
   }
@@ -86,4 +93,35 @@ export function awaySummary(notices: Notice[], since: number): string | null {
   if (bad) parts.push(bad === 1 ? '1 fallida' : `${bad} fallidas`)
   if (waiting) parts.push(`${waiting} te espera${waiting === 1 ? '' : 'n'}`)
   return parts.length > 0 ? `Mientras no estabas: ${parts.join(', ')}` : null
+}
+
+/** La clave de un aviso de cuota: el mismo CLI y ventana en el mismo runner es el mismo aviso. */
+export const quotaKey = (w: QuotaWarning) =>
+  `${w.runnerId}:${w.provider}:${w.bucket}:${w.window}:${w.reason}`
+
+const clock = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' })
+
+/**
+ * Lo que dice de una cuota que va justa: «Claude va justo: 92 % de 5 h, se renueva a las 16:40» o,
+ * la que gasta por encima de su ritmo, «Codex va rápido: 61 % semanal».
+ */
+export function quotaLine(w: QuotaWarning, now: number): string {
+  const name = w.label ? `${shortProvider(w.provider)} (${w.label})` : shortProvider(w.provider)
+  const used = `${formatPercent(w.usedFraction)} ${w.window === 'five_hour' ? 'de 5 h' : 'semanal'}`
+  const at = w.resetsAt ? Date.parse(w.resetsAt) : null
+  const reset =
+    at != null && at > now && at - now < 24 * 3_600_000
+      ? `, se renueva a las ${clock.format(at)}`
+      : ''
+  return `${name} va ${w.reason === 'limit' ? 'justo' : 'rápido'}: ${used}${reset}`
+}
+
+/** La cuota más apurada: primero las que están al límite y, entre ellas, la más gastada. */
+export function tightestQuota(warnings: QuotaWarning[]): QuotaWarning | null {
+  let best: QuotaWarning | null = null
+  for (const w of warnings) {
+    const rank = (x: QuotaWarning) => (x.reason === 'limit' ? 1 : 0) + x.usedFraction / 10
+    if (!best || rank(w) > rank(best)) best = w
+  }
+  return best
 }
