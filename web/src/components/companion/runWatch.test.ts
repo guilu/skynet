@@ -62,6 +62,23 @@ describe('ejecución que sigue Skyny', () => {
     expect(runFill(run('x'), start)).toBe(0)
   })
 
+  it('sin fase en curso marcada usa la que ha empezado; con agentes en paralelo, los terminados', () => {
+    const start = Date.parse('2026-12-01T10:00:00Z')
+    const agent = (finishedAt: string | null) => ({ finishedAt })
+    const r = run('a', {
+      currentStageRunId: null,
+      stages: [
+        stage('s1', 'RUNNING', {
+          startedAt: '2026-12-01T10:00:00Z',
+          agents: [agent('x'), agent('y'), agent(null)] as StageRun['agents'],
+        }),
+        stage('s2', 'PENDING'),
+      ],
+    })
+    // 2 de 3 agentes: 0,85 × 2/3 de la primera de dos fases.
+    expect(runFill(r, start + 1_000)).toBeCloseTo((0.85 * 2) / 3 / 2, 3)
+  })
+
   it('al cambiar de fase dice cuál es y por dónde va', () => {
     const r = run('abcdef123456', {
       workItemKey: 'DEMO-9',

@@ -11,7 +11,7 @@ const FINISHED = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'SKIPPED'])
 /** Dentro de la fase en curso, el líquido avanza hacia la siguiente marca sin llegar a ella. */
 const STAGE_CREEP = 0.85
 /** Lo que tarda en llenar algo más de la mitad del tramo de la fase en curso. */
-const STAGE_TAU_MS = 90_000
+const STAGE_TAU_MS = 60_000
 
 /** La ejecución que sigue Skyny: la última que arrancó de las que están en marcha. */
 export function focusRun(runs: Run[]): Run | null {
@@ -29,15 +29,28 @@ export function focusRun(runs: Run[]): Run | null {
  * Cuánto lleva la ejecución, de 0 a 1: las fases terminadas más un poco de la que está en curso,
  * que va subiendo con el tiempo sin llegar a la marca siguiente hasta que termina de verdad.
  */
-export function runFill(run: Pick<Run, 'stages' | 'currentStageRunId'>, now: number): number {
+export function runFill(
+  run: Pick<Run, 'stages' | 'currentStageRunId'> & Partial<Pick<Run, 'status'>>,
+  now: number,
+): number {
   const total = run.stages.length
   if (total === 0) return 0
   const done = run.stages.filter((s) => FINISHED.has(s.status)).length
-  const current = run.stages.find((s) => s.id === run.currentStageRunId)
+  // La fase en curso: la que dice la ejecución o, si no la dice (p. ej. con agentes en paralelo),
+  // la primera que ha empezado y no ha terminado.
+  const current =
+    run.stages.find((s) => s.id === run.currentStageRunId && !FINISHED.has(s.status)) ??
+    run.stages.find((s) => !FINISHED.has(s.status) && s.startedAt)
   let partial = 0
-  if (current && !FINISHED.has(current.status) && current.startedAt) {
+  if (current?.startedAt) {
     const ms = Math.max(0, now - Date.parse(current.startedAt))
     partial = STAGE_CREEP * (1 - Math.exp(-ms / STAGE_TAU_MS))
+    // Con varios agentes, lo que llevan hecho cuenta de verdad: 2 de 3 terminados, 2/3 de la fase.
+    const agents = current.agents ?? []
+    if (agents.length > 1) {
+      const finished = agents.filter((a) => a.finishedAt).length
+      partial = Math.max(partial, STAGE_CREEP * (finished / agents.length))
+    }
   }
   return Math.min(1, (done + partial) / total)
 }

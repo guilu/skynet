@@ -541,9 +541,15 @@ export const METER_DOT_COUNT = METER_DOTS.length
 /**
  * El progreso en el visor: una matriz de puntos que se va encendiendo de abajo arriba. `lit` son
  * los puntos encendidos; los de la fila a medias parpadean un poco (`blink`, 0 a 1) para que se
- * vea que sigue subiendo. `marks` (de 0 a 1) pinta una rayita a la altura de cada fase.
+ * vea que sigue subiendo. `marks` (de 0 a 1) pinta una rayita a la altura de cada fase. Hasta
+ * `ahead` (el final de la fase en curso) los puntos van tenues y por ellos sube una ola (`wave`, el
+ * punto por donde va), para que se vea que se está llenando aunque avance despacio.
  */
-export function drawMeterScreen(ctx, lit, { blink = 0, marks = [], color = '#00d2ff' } = {}) {
+export function drawMeterScreen(
+  ctx,
+  lit,
+  { blink = 0, marks = [], color = '#00d2ff', ahead = lit, wave = -1 } = {},
+) {
   ctx.save()
   ctx.clearRect(0, 0, 512, 512)
   ctx.beginPath()
@@ -568,6 +574,16 @@ export function drawMeterScreen(ctx, lit, { blink = 0, marks = [], color = '#00d
       ctx.arc(x, y, 6, 0, Math.PI * 2)
       ctx.fillStyle = '#f0fdf4'
       ctx.fill()
+    } else if (i < ahead) {
+      // Lo que falta de la fase en curso: tenue, con una ola que sube de punto en punto.
+      const near = wave >= 0 ? Math.max(0, 1 - Math.abs(i - wave) / 3) : 0
+      ctx.shadowColor = color
+      ctx.shadowBlur = near * 18
+      ctx.globalAlpha = 0.35 + 0.55 * near
+      ctx.fillStyle = color
+      ctx.fill()
+      ctx.globalAlpha = 1
+      ctx.shadowBlur = 0
     } else {
       ctx.shadowBlur = 0
       ctx.fillStyle = '#0d2233'

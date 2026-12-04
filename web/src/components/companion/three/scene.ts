@@ -21,7 +21,9 @@ const SCOUTER_ZOOM = 2.6
 const SCROLL_SPEED = 460
 /** El progreso en el visor: tanto rato los ojos y tanto la matriz de puntos. */
 const METER_EYES_MS = 5_000
-const METER_SHOW_MS = 3_500
+const METER_SHOW_MS = 4_500
+/** Lo mínimo que se enciende con una ejecución en marcha (la fila de abajo). */
+const METER_MIN = 0.04
 const SCROLL_SCALE = 1.1
 import { skynySound } from './sound'
 import { createExtras, type BackKind, type FaceKind, type HatKind } from './extras'
@@ -3810,17 +3812,23 @@ export class SkynyScene {
         const shown = t - METER_EYES_MS
         // Sube desde abajo al aparecer y, al final, se apaga antes de volver a los ojos.
         const rise = animate ? smoothstep(Math.min(1, shown / 900)) : 1
-        const lit = Math.round(this.meter.value * rise * METER_DOT_COUNT)
-        const blink = animate ? Math.round((0.5 + 0.5 * Math.sin(now / 160)) * 4) / 4 : 1
         const steps = this.meter.steps
+        const value = this.meter.value
+        // Siempre algo encendido (la primera fila) para que se vea que es el progreso.
+        const lit = Math.round(Math.max(METER_MIN, value) * rise * METER_DOT_COUNT)
+        // Hasta dónde llega la fase en curso: por ahí sube la ola.
+        const goal = value >= 1 ? 1 : steps > 0 ? Math.ceil((value + 1e-6) * steps) / steps : 1
+        const ahead = Math.round(goal * rise * METER_DOT_COUNT)
+        const wave = animate && ahead > lit ? lit + ((now / 90) % (ahead - lit + 4)) : -1
+        const blink = animate ? Math.round((0.5 + 0.5 * Math.sin(now / 160)) * 4) / 4 : 1
         const marks =
           steps > 1 && steps <= 12
             ? Array.from({ length: steps - 1 }, (_, i) => (i + 1) / steps)
             : []
-        const key = `meter:${lit}:${blink}:${steps}`
+        const key = `meter:${lit}:${ahead}:${Math.round(wave)}:${blink}:${steps}`
         if (key !== this.drawnKey) {
           this.drawnKey = key
-          drawMeterScreen(this.faceCtx, lit, { blink, marks })
+          drawMeterScreen(this.faceCtx, lit, { blink, marks, ahead, wave })
           this.faceTexture.needsUpdate = true
         }
         return
