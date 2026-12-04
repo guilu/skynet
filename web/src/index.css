@@ -9462,6 +9462,33 @@
     place-items: center;
     pointer-events: none;
     user-select: none;
+    /* Vuela a la campana y vuelve (data-flying) con un poco de rebote. */
+    transition: transform 0.75s cubic-bezier(0.34, 1.25, 0.5, 1);
+  }
+
+  /* La campana se menea mientras Skyny la señala. */
+  .bell-btn[data-skyny] {
+    animation: bell-ring 0.5s ease-in-out 3;
+  }
+
+  @keyframes bell-ring {
+    25% {
+      rotate: -14deg;
+    }
+
+    75% {
+      rotate: 14deg;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .floating-skyny {
+      transition: none;
+    }
+
+    .bell-btn[data-skyny] {
+      animation: none;
+    }
   }
 
   .floating-skyny-hit {

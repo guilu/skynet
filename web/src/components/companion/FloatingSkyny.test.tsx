@@ -213,6 +213,31 @@ describe('Skyny flotando', () => {
   })
 })
 
+describe('Skyny vuela a la campana', () => {
+  it('con un aviso importante vuela hasta ella, la menea y vuelve', async () => {
+    vi.useFakeTimers()
+    const bell = document.createElement('button')
+    bell.className = 'bell-btn'
+    bell.getBoundingClientRect = () => ({ left: 900, bottom: 60, width: 40 }) as DOMRect
+    document.body.append(bell)
+    const view = render(<FloatingSkyny />)
+    await act(async () => {})
+    expect(box()).not.toHaveAttribute('data-flying')
+    companion.value = {
+      ...companion.value,
+      notices: [{ id: 'n1', kind: 'success', runKey: 'DEMO-1', runId: 'r1' }],
+    }
+    view.rerender(<FloatingSkyny />)
+    act(() => void vi.advanceTimersByTime(10))
+    expect(box()).toHaveAttribute('data-flying')
+    expect(bell).toHaveAttribute('data-skyny')
+    act(() => void vi.advanceTimersByTime(3_000))
+    expect(box()).not.toHaveAttribute('data-flying')
+    expect(bell).not.toHaveAttribute('data-skyny')
+    bell.remove()
+  })
+})
+
 describe('Skyny flotando con un workflow en marcha', () => {
   it('hace lo que hace su fase y lleva el tubo con lo que lleva', async () => {
     companion.value = {

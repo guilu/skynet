@@ -8,7 +8,16 @@ import { can3D } from './look'
 import { setCompanionPrefs, useCompanionPrefs } from './prefs'
 import { useSettledState } from './settle'
 import { FLOAT_ENTER_MS, FLOAT_EXIT_MS } from '../chat/curtainSequence'
-import { floatBox, floatGesture, floatPos, orbitAfter, type FloatGesture } from './float'
+import {
+  FLY_MS,
+  FLY_SCALE,
+  floatBox,
+  floatGesture,
+  floatPos,
+  flyOffset,
+  orbitAfter,
+  type FloatGesture,
+} from './float'
 import { takeQuip } from './gesture'
 import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { richRunState } from './runLive'
@@ -34,6 +43,8 @@ const CLICK_PX = 6
 const CLICK_MS = 320
 /** Lo que se queda a la vista el botón de girar (móvil) tras tocar o arrastrar a Skyny. */
 const ROTATE_SHOW_MS = 3_000
+/** Los avisos por los que vuela a la campana. */
+const FLY_KINDS = new Set(['approval', 'input', 'success', 'error'])
 
 function useViewport() {
   const read = () => ({ w: window.innerWidth, h: window.innerHeight })
@@ -75,6 +86,8 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
   const { expression, activeRuns, notices, pendingApprovals = 0 } = useCompanion()
   // Con algo esperando tu aprobación, tocarlo abre el panel para aprobar desde aquí.
   const [approvalOpen, setApprovalOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const [fly, setFly] = useState<{ dx: number; dy: number } | null>(null)
   if (approvalOpen && (pendingApprovals === 0 || away)) setApprovalOpen(false)
   // La ejecución que sigue: su fase decide el estado (pensando, programando, probando…).
   const run = focusRun(activeRuns)
@@ -182,6 +195,7 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
   // te necesita, termina, falla) o que la ejecución que sigue pasa a otra fase.
   const newest = notices[0]
   const [toldNotice, setToldNotice] = useState(newest?.id)
+  const [firstNotice] = useState(newest?.id)
   if (newest && newest.id !== toldNotice) {
     setToldNotice(newest.id)
     const line = noticeLine(newest)
@@ -204,6 +218,36 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     : expression === 'success' && steps > 0
       ? { value: 1, steps }
       : null
+
+  // Con algo importante (te necesita, termina o falla), vuela hasta la campana, se queda un
+  // momento señalándola (la campana se menea) y vuelve a su sitio.
+  const flyFor =
+    newest && newest.id !== firstNotice && FLY_KINDS.has(newest.kind) && !away ? newest.id : null
+  // Cada aviso vuela una sola vez (aunque se vaya y vuelva con la cortina).
+  const flown = useRef<string | null>(null)
+  useEffect(() => {
+    if (!flyFor || flown.current === flyFor) return
+    flown.current = flyFor
+    const bell = document.querySelector<HTMLElement>('.bell-btn')
+    const me = root.current
+    const target = bell?.getBoundingClientRect()
+    // En el móvil la campana va plegada tras «…»: sin ella a la vista, no vuela.
+    if (!bell || !me || !target?.width) return
+    const go = window.setTimeout(() => {
+      setFly(flyOffset(me.getBoundingClientRect(), target, window.innerWidth))
+      bell.dataset.skyny = 'true'
+    }, 0)
+    const back = window.setTimeout(() => {
+      setFly(null)
+      delete bell.dataset.skyny
+    }, FLY_MS)
+    return () => {
+      window.clearTimeout(go)
+      window.clearTimeout(back)
+      delete bell.dataset.skyny
+      setFly(null)
+    }
+  }, [flyFor])
 
   if (!prefs.floating || !three || !mounted) return null
 
@@ -304,11 +348,19 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
 
   return (
     <div
+      ref={root}
       className="floating-skyny"
+      data-flying={fly ? true : undefined}
       data-dragging={dragBox ? true : undefined}
       data-away={away || undefined}
       data-gesture={active ?? undefined}
-      style={{ left: box.left, top: box.top, width: size, height: size }}
+      style={{
+        left: box.left,
+        top: box.top,
+        width: size,
+        height: size,
+        transform: fly ? `translate(${fly.dx}px, ${fly.dy}px) scale(${FLY_SCALE})` : undefined,
+      }}
     >
       <div
         className="floating-skyny-zoom"

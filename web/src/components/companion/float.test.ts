@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { floatBox, floatPos } from './float'
+import { FLY_SCALE, floatBox, floatPos, flyOffset } from './float'
 
 const view = { w: 1000, h: 800 }
 
@@ -21,5 +21,17 @@ describe('Skyny flotando', () => {
   it('al cambiar la ventana sigue en su rincón', () => {
     const p = floatPos(868, 668, view, 120)
     expect(floatBox(p, { w: 1400, h: 900 }, 120)).toEqual({ left: 1268, top: 768 })
+  })
+})
+
+describe('Skyny vuela a la campana', () => {
+  it('se queda justo debajo de ella, sin salirse por la derecha', () => {
+    const me = { left: 700, top: 500, width: 240, height: 240 }
+    const { dx, dy } = flyOffset(me, { left: 900, bottom: 60, width: 40 }, 1000)
+    expect(820 + dx).toBe(920)
+    expect(620 + dy).toBe(60 + (240 * FLY_SCALE) / 2)
+    // La campana pegada al borde: el centro no pasa de medio Skyny (encogido) del borde.
+    const edge = flyOffset(me, { left: 980, bottom: 60, width: 40 }, 1000)
+    expect(820 + edge.dx).toBe(1000 - (240 * FLY_SCALE) / 2)
   })
 })
