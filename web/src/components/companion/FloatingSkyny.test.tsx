@@ -34,6 +34,12 @@ vi.mock('./context', () => ({ useCompanion: () => companion.value }))
 // El resumen del día pide métricas a la API: aquí lo dice el test.
 const day = vi.hoisted(() => ({ line: null as string | null, done: () => {} }))
 vi.mock('./daySummary', () => ({ useDaySummary: () => day }))
+// Los logros también: aquí solo se ve que el confeti sale y se va.
+const achievements = vi.hoisted(() => ({ confetti: 0 }))
+vi.mock('./achievements', () => ({
+  CONFETTI_MS: 2_400,
+  useAchievements: () => achievements.confetti,
+}))
 
 let coarse = false
 beforeAll(() => {
@@ -56,6 +62,7 @@ beforeEach(() => {
   companion.value = { expression: 'calm', activeRuns: [], notices: [], pendingApprovals: 0 }
   day.line = null
   day.done = () => {}
+  achievements.confetti = 0
   coarse = false
   window.matchMedia = ((query: string) => ({
     matches: query === '(pointer: coarse)' ? coarse : false,
@@ -267,6 +274,21 @@ describe('atajos de teclado de Skyny', () => {
     fireEvent.keyDown(input, { key: 's' })
     expect(box()).not.toHaveAttribute('data-away')
     input.remove()
+  })
+})
+
+describe('logros de Skyny', () => {
+  it('con un logro grande sale confeti a pantalla completa un momento', async () => {
+    vi.useFakeTimers()
+    const view = render(<FloatingSkyny />)
+    await act(async () => {})
+    expect(document.querySelector('.celebration')).toBeNull()
+    achievements.confetti = 1
+    view.rerender(<FloatingSkyny />)
+    act(() => void vi.advanceTimersByTime(10))
+    expect(document.querySelector('.celebration')).not.toBeNull()
+    act(() => void vi.advanceTimersByTime(2_400))
+    expect(document.querySelector('.celebration')).toBeNull()
   })
 })
 

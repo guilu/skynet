@@ -23,6 +23,8 @@ import {
 import { takeQuip } from './gesture'
 import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { richRunState } from './runLive'
+import { CONFETTI_MS, useAchievements } from './achievements'
+import { Celebration } from './Celebration'
 import { useDaySummary } from './daySummary'
 import { SkynyApproval } from './SkynyApproval'
 import { SkynyOrbit } from './SkynyOrbit'
@@ -101,6 +103,9 @@ function useViewport() {
  *
  * Si algo espera tu aprobación, tocarlo abre un panel a su lado para aprobarlo sin salir de la
  * página (o abrirlo para verlo entero).
+ *
+ * Celebra los logros: la ejecución número 100 (o 10, 25, 50…), una racha sin fallos (con confeti)
+ * o la primera del día.
  *
  * Atajos de teclado (sin estar escribiendo): «S» lo esconde o lo trae, y «.» le hace decir por
  * dónde va.
@@ -255,6 +260,20 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [canShow])
+
+  // Logros (la ejecución número 100, una racha sin fallos, la primera del día): los dice en su
+  // pantalla y, los grandes, con confeti a pantalla completa un momento.
+  const confetti = useAchievements(notices, prefs.floating && three && !away)
+  const [party, setParty] = useState(0)
+  useEffect(() => {
+    if (!confetti) return
+    const on = window.setTimeout(() => setParty(confetti), 0)
+    const off = window.setTimeout(() => setParty(0), CONFETTI_MS)
+    return () => {
+      window.clearTimeout(on)
+      window.clearTimeout(off)
+    }
+  }, [confetti])
 
   // El primer rato de cada día, al llegar, saluda y resume las últimas 24 h y lo que hay ahora.
   const day = useDaySummary(prefs.floating && three && !away, pendingApprovals, activeRuns.length)
@@ -451,103 +470,106 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
   }
 
   return (
-    <div
-      ref={root}
-      className="floating-skyny"
-      data-flying={fly ? true : undefined}
-      data-dragging={dragBox ? true : undefined}
-      data-away={away || undefined}
-      data-gesture={active ?? undefined}
-      style={{
-        left: box.left,
-        top: box.top,
-        width: size,
-        height: size,
-        transform: fly ? `translate(${fly.dx}px, ${fly.dy}px) scale(${FLY_SCALE})` : undefined,
-      }}
-    >
+    <>
+      {party > 0 && <Celebration key={party} />}
       <div
-        className="floating-skyny-zoom"
-        data-zoom={zoomed || undefined}
-        aria-hidden="true"
+        ref={root}
+        className="floating-skyny"
+        data-flying={fly ? true : undefined}
+        data-dragging={dragBox ? true : undefined}
+        data-away={away || undefined}
+        data-gesture={active ?? undefined}
         style={{
-          width: big,
-          height: big,
-          left: -(big - size) * at.x,
-          top: -(big - size) * at.y,
-          transformOrigin: `${at.x * 100}% ${at.y * 100}%`,
-          transform: zoomed ? undefined : `scale(${1 / GROW})`,
+          left: box.left,
+          top: box.top,
+          width: size,
+          height: size,
+          transform: fly ? `translate(${fly.dx}px, ${fly.dy}px) scale(${FLY_SCALE})` : undefined,
         }}
       >
-        <Suspense fallback={null}>
-          <Skyny3D
-            state={state}
-            size={big}
-            scouterZoom={false}
-            boop={boop}
-            micro={micro}
-            orbit={orbit}
-            tube={away ? null : tube}
-            scouter={cyber ? scouter : ''}
-            say={
-              !cyber && visor.text
-                ? { text: visor.text.toUpperCase(), key: visor.key, scroll: true }
-                : null
-            }
-            stage={{
-              mode: away ? 'exit' : 'enter',
-              key: moves,
-              duration: away ? FLOAT_EXIT_MS : FLOAT_ENTER_MS,
-            }}
-            onFail={() => setThree(false)}
-          />
-        </Suspense>
-      </div>
-      {/*
+        <div
+          className="floating-skyny-zoom"
+          data-zoom={zoomed || undefined}
+          aria-hidden="true"
+          style={{
+            width: big,
+            height: big,
+            left: -(big - size) * at.x,
+            top: -(big - size) * at.y,
+            transformOrigin: `${at.x * 100}% ${at.y * 100}%`,
+            transform: zoomed ? undefined : `scale(${1 / GROW})`,
+          }}
+        >
+          <Suspense fallback={null}>
+            <Skyny3D
+              state={state}
+              size={big}
+              scouterZoom={false}
+              boop={boop}
+              micro={micro}
+              orbit={orbit}
+              tube={away ? null : tube}
+              scouter={cyber ? scouter : ''}
+              say={
+                !cyber && visor.text
+                  ? { text: visor.text.toUpperCase(), key: visor.key, scroll: true }
+                  : null
+              }
+              stage={{
+                mode: away ? 'exit' : 'enter',
+                key: moves,
+                duration: away ? FLOAT_EXIT_MS : FLOAT_ENTER_MS,
+              }}
+              onFail={() => setThree(false)}
+            />
+          </Suspense>
+        </div>
+        {/*
         Solo su cuerpo se toca y se arrastra: el resto del cuadrado deja pasar los clics. Con ratón,
         el botón izquierdo lo gira y el derecho lo mueve; con el dedo, lo mueve (o lo gira, con
         «Girar» activado). Un clic o un toque sin arrastrar hace «pop».
       */}
-      <div
-        className="floating-skyny-hit"
-        aria-hidden="true"
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={(e) => finish(e, false)}
-        onPointerCancel={(e) => finish(e, true)}
-        onLostPointerCapture={(e) => finish(e, false)}
-        onContextMenu={(e) => e.preventDefault()}
-      />
-      {!away && (
-        <SkynyOrbit
-          runs={activeRuns.filter((r) => r.id !== run?.id)}
-          notices={notices}
-          now={now}
-          toward={(Math.atan2(0.5 - at.y, 0.5 - at.x) * 180) / Math.PI}
+        <div
+          className="floating-skyny-hit"
+          aria-hidden="true"
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={(e) => finish(e, false)}
+          onPointerCancel={(e) => finish(e, true)}
+          onLostPointerCapture={(e) => finish(e, false)}
+          onContextMenu={(e) => e.preventDefault()}
         />
-      )}
-      {approvalOpen && (
-        <SkynyApproval
-          side={at.x > 0.5 ? 'right' : 'left'}
-          above={at.y > 0.4}
-          onClose={() => setApprovalOpen(false)}
-        />
-      )}
-      {touch && !away && rotateShown > 0 && (
-        <button
-          type="button"
-          className="floating-skyny-rotate"
-          aria-pressed={rotateMode}
-          aria-label="Girar"
-          title="Girar"
-          onClick={() => {
-            setRotateMode((on) => !on)
-            revealRotate()
-          }}
-        >
-          <Icon name="refresh" size={16} />
-        </button>
-      )}
-    </div>
+        {!away && (
+          <SkynyOrbit
+            runs={activeRuns.filter((r) => r.id !== run?.id)}
+            notices={notices}
+            now={now}
+            toward={(Math.atan2(0.5 - at.y, 0.5 - at.x) * 180) / Math.PI}
+          />
+        )}
+        {approvalOpen && (
+          <SkynyApproval
+            side={at.x > 0.5 ? 'right' : 'left'}
+            above={at.y > 0.4}
+            onClose={() => setApprovalOpen(false)}
+          />
+        )}
+        {touch && !away && rotateShown > 0 && (
+          <button
+            type="button"
+            className="floating-skyny-rotate"
+            aria-pressed={rotateMode}
+            aria-label="Girar"
+            title="Girar"
+            onClick={() => {
+              setRotateMode((on) => !on)
+              revealRotate()
+            }}
+          >
+            <Icon name="refresh" size={16} />
+          </button>
+        )}
+      </div>
+    </>
   )
 }
