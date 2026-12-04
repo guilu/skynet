@@ -104,7 +104,7 @@ document.body.innerHTML = `
         <div class="st-group" aria-label="Escenario y reacciones al vivo">
           <button type="button" data-action="enter">Entrar</button>
           <button type="button" data-action="exit">Salir</button>
-          <button type="button" data-action="tube">Tubo</button>
+          <button type="button" data-action="tube">Progreso</button>
           <button type="button" data-pulse="tool_call">Herramienta</button>
           <button type="button" data-pulse="file_edited">Fichero</button>
           <button type="button" data-pulse="token_tick">Tokens</button>
@@ -396,7 +396,7 @@ document.addEventListener('click', (e) => {
       skyny.setState(skyny.current)
       break
     case 'tube':
-      // El tubo de progreso del flotante: cada clic llena una fase más (de 4) y, lleno, lo vacía.
+      // El progreso del flotante en el visor: cada clic llena una fase más (de 4) y, lleno, lo quita.
       tubeStep = (tubeStep + 1) % 6
       skyny.setTube(tubeStep === 0 ? null : (tubeStep - 1) / 4, 4)
       break
