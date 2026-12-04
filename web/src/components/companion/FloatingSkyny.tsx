@@ -27,12 +27,14 @@ import { SkynyApproval } from './SkynyApproval'
 import { SkynyOrbit } from './SkynyOrbit'
 import {
   awaySummary,
+  costStep,
   focusRun,
   noticeLine,
   phaseLine,
   quotaKey,
   quotaLine,
   runFill,
+  runKey,
   tightestQuota,
 } from './runWatch'
 import type { MicroType } from './three/Skyny3D'
@@ -91,9 +93,10 @@ function useViewport() {
  * La primera vez que sale cada día saluda y resume cómo han ido las últimas 24 horas y lo que te
  * espera ahora.
  *
- * Habla también del gasto: al terminar una ejecución dice lo que ha costado (dinero y cuota), avisa
- * cuando una se pausa por la cuota y, si un CLI empieza a ir justo de cuota, lo dice con un suspiro;
- * tocarlo sin nada en marcha cuenta cómo va la cuota más apurada.
+ * Habla también del gasto: si la que sigue pasa de 1, 2, 5, 10… US$ lo dice; al terminar una
+ * ejecución dice lo que ha costado (dinero y cuota); avisa cuando una se pausa por la cuota y, si
+ * un CLI empieza a ir justo de cuota, lo dice con un suspiro. Tocarlo sin nada en marcha cuenta
+ * cómo va la cuota más apurada.
  *
  * Si algo espera tu aprobación, tocarlo abre un panel a su lado para aprobarlo sin salir de la
  * página (o abrirlo para verlo entero).
@@ -247,6 +250,17 @@ export function FloatingSkyny({ away = false }: { away?: boolean }) {
     const sameRun = run !== null && toldStage.startsWith(`${run.id}:`)
     const line = run && sameRun ? phaseLine(run) : null
     if (line && !away) sayOnScouter(line, undefined, 'nod')
+  }
+
+  // Si la ejecución que sigue pasa de 1, 2, 5, 10… US$ mientras la miras, lo dice sudando un poco.
+  const spend = run ? `${run.id}:${costStep(run.totals?.costUsd)}` : ''
+  const [toldSpend, setToldSpend] = useState(spend)
+  if (spend !== toldSpend) {
+    setToldSpend(spend)
+    const step = run ? costStep(run.totals?.costUsd) : 0
+    const sameRun = run !== null && toldSpend.startsWith(`${run.id}:`)
+    if (run && sameRun && step > 0 && !away)
+      sayOnScouter(`${runKey(run)} va por ${step} US$`, undefined, 'sigh')
   }
 
   // Una cuota que empieza a ir justa (no las que ya iban al cargar): lo dice con un suspiro.

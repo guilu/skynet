@@ -95,6 +95,16 @@ export function awaySummary(notices: Notice[], since: number): string | null {
   return parts.length > 0 ? `Mientras no estabas: ${parts.join(', ')}` : null
 }
 
+/** Los escalones de gasto de una ejecución en marcha que Skyny cuenta al pasarlos (US$). */
+const COST_STEPS = [1, 2, 5, 10, 20, 50, 100]
+
+/** El último escalón de gasto que ha pasado una ejecución (0 si ninguno). */
+export function costStep(cost: number | null | undefined): number {
+  let step = 0
+  for (const s of COST_STEPS) if ((cost ?? 0) >= s) step = s
+  return step
+}
+
 /** La clave de un aviso de cuota: el mismo CLI y ventana en el mismo runner es el mismo aviso. */
 export const quotaKey = (w: QuotaWarning) =>
   `${w.runnerId}:${w.provider}:${w.bucket}:${w.window}:${w.reason}`

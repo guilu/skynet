@@ -3,6 +3,7 @@ import type { QuotaWarning, Run, StageRun } from '../../api'
 import type { Notice } from './notices'
 import {
   awaySummary,
+  costStep,
   focusRun,
   noticeLine,
   phaseLine,
@@ -136,6 +137,15 @@ describe('Skyny y la cuota', () => {
     expect(quotaLine(warning({ resetsAt: '2026-12-06T10:00:00Z' }), now)).toBe(
       'Claude va justo: 92 % de 5 h',
     )
+  })
+
+  it('el gasto de una ejecución va por escalones: 1, 2, 5, 10… US$', () => {
+    expect(costStep(null)).toBe(0)
+    expect(costStep(0.99)).toBe(0)
+    expect(costStep(1)).toBe(1)
+    expect(costStep(4.2)).toBe(2)
+    expect(costStep(12)).toBe(10)
+    expect(costStep(500)).toBe(100)
   })
 
   it('la más apurada: antes las que están al límite que las que van rápido', () => {

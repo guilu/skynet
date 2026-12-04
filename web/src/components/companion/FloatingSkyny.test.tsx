@@ -260,6 +260,33 @@ describe('Skyny resume el día', () => {
 })
 
 describe('Skyny habla de la cuota', () => {
+  const said = () => String((seen.props.say as { text?: string } | null)?.text ?? '')
+  it('si la ejecución que sigue pasa de un escalón de gasto, lo dice', async () => {
+    act(() => clearScouter())
+    const run = (cost: number) => ({
+      id: 'r1',
+      workItemKey: 'DEMO-9',
+      status: 'RUNNING',
+      createdAt: '2026-12-01T10:00:00Z',
+      startedAt: '2026-12-01T10:00:00Z',
+      currentStageRunId: null,
+      stages: [],
+      totals: { costUsd: cost, quota: [] },
+    })
+    companion.value = { ...companion.value, expression: 'running', activeRuns: [run(1.5)] }
+    const view = render(<FloatingSkyny />)
+    await act(async () => {})
+    expect(said()).toBe('')
+    companion.value = { ...companion.value, activeRuns: [run(1.8)] }
+    view.rerender(<FloatingSkyny />)
+    await act(async () => {})
+    expect(said()).toBe('')
+    companion.value = { ...companion.value, activeRuns: [run(2.1)] }
+    view.rerender(<FloatingSkyny />)
+    await act(async () => {})
+    expect(said()).toBe('DEMO-9 VA POR 2 US$')
+  })
+
   const warning = {
     runnerId: 'w1',
     runnerName: 'omarchy',
@@ -273,7 +300,6 @@ describe('Skyny habla de la cuota', () => {
     resetsAt: null,
     reason: 'limit',
   }
-  const said = () => String((seen.props.say as { text?: string } | null)?.text ?? '')
 
   it('cuando una cuota empieza a ir justa lo dice; la que ya iba al cargar, no', async () => {
     act(() => clearScouter())
