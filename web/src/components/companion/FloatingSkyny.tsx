@@ -20,12 +20,12 @@ import {
   skynyKey,
   type FloatGesture,
 } from './float'
-import { takeQuip } from './gesture'
 import { sayOnScouter, useScouterText, useSkynyMicro } from './scouter'
 import { richRunState } from './runLive'
 import { CONFETTI_MS, useAchievements } from './achievements'
 import { Celebration } from './Celebration'
 import { useDaySummary } from './daySummary'
+import { YAWN_MS, moodOf, takeMoodQuip } from './mood'
 import { SkynyApproval } from './SkynyApproval'
 import { SkynyOrbit } from './SkynyOrbit'
 import {
@@ -106,6 +106,9 @@ function useViewport() {
  *
  * Celebra los logros: la ejecución número 100 (o 10, 25, 50…), una racha sin fallos (con confeti)
  * o la primera del día.
+ *
+ * Tiene su humor según la hora (`mood.ts`): lo que dice al tocarlo sin nada que contar y cada cuánto
+ * bosteza cambian de la mañana a la noche, el viernes por la tarde y el fin de semana.
  *
  * Atajos de teclado (sin estar escribiendo): «S» lo esconde o lo trae, y «.» le hace decir por
  * dónde va.
@@ -226,7 +229,7 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
 
   /**
    * Lo que dice al tocarlo o con «.»: por dónde va la ejecución que sigue, lo que te espera, cómo
-   * va la cuota más apurada o, sin nada de eso, la siguiente frase.
+   * va la cuota más apurada o, sin nada de eso, una frase de su humor o un truco.
    */
   const statusLine = () => {
     const tight = tightestQuota(quotaWarnings)
@@ -237,7 +240,7 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
           ? 'Te espera 1 aprobación'
           : `Te esperan ${pendingApprovals} aprobaciones`)) ||
       (tight && quotaLine(tight, Date.now())) ||
-      takeQuip()
+      takeMoodQuip(new Date())
     )
   }
   const tell = useRef(statusLine)
@@ -287,13 +290,18 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
     return () => window.clearTimeout(timer)
   }, [dayLine, dayDone])
 
-  // Bosteza suavemente de vez en cuando si lleva rato en reposo.
+  // Bosteza suavemente de vez en cuando si lleva rato en reposo: más a menudo cuanto más tarde.
   useEffect(() => {
     if (state !== 'calm' || away) return
-    const timer = window.setInterval(() => {
-      if (!document.hidden) setMicro((m) => ({ type: 'yawn', key: (m?.key ?? 0) + 1 }))
-    }, 45_000)
-    return () => window.clearInterval(timer)
+    let timer = 0
+    const next = () => {
+      timer = window.setTimeout(() => {
+        if (!document.hidden) setMicro((m) => ({ type: 'yawn', key: (m?.key ?? 0) + 1 }))
+        next()
+      }, YAWN_MS[moodOf(new Date())])
+    }
+    next()
+    return () => window.clearTimeout(timer)
   }, [state, away])
 
   // Lo que pasa en los workflows lo cuenta en su pantalla, con un gesto: un aviso nuevo (arranca,
