@@ -9699,6 +9699,110 @@
     }
   }
 
+  /* Comandos de Skyny: una línea para escribirle órdenes, junto al flotante, con sugerencias. */
+  .skyny-commands {
+    position: absolute;
+    top: calc(100% - 16px);
+    left: 0;
+    z-index: 3;
+    display: grid;
+    gap: 8px;
+    width: 340px;
+    max-width: calc(100vw - 32px);
+    padding: 12px;
+    border: var(--border-w) solid var(--border);
+    border-radius: 14px;
+    color: var(--fg);
+    font-size: 13px;
+    background: var(--surface);
+    pointer-events: auto;
+    animation: skyny-approval-in 0.2s ease-out;
+  }
+
+  .skyny-commands[data-side='right'] {
+    right: 0;
+    left: auto;
+  }
+
+  .skyny-commands[data-above] {
+    top: auto;
+    bottom: calc(100% - 28px);
+  }
+
+  .skyny-commands-line {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 10px;
+    border: var(--border-w) solid var(--primary);
+    border-radius: 10px;
+  }
+
+  .skyny-commands-line > span {
+    color: var(--primary);
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+
+  .skyny-commands-line input,
+  .skyny-commands-line input:focus,
+  .skyny-commands-line input:focus-visible {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    background: none;
+    outline: none;
+  }
+
+  .skyny-commands ul {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .skyny-commands li {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .skyny-commands li[aria-selected='true'] {
+    background: var(--primary-soft);
+  }
+
+  .skyny-commands-text {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .skyny-commands-hint {
+    flex-shrink: 0;
+    max-width: 60%;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .skyny-commands p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
   /* Aprobar desde Skyny: panel junto al flotante con lo que se pide, su riesgo y los botones. */
   .skyny-approval {
     position: absolute;

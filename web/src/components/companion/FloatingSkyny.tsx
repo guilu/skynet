@@ -3,6 +3,7 @@ import type { QuotaWarning } from '../../api'
 import { useMediaQuery } from '../../useMediaQuery'
 import { useNow } from '../../useNow'
 import { Icon } from '../icons/Icon'
+import { useNavigate } from 'react-router'
 import { useCompanion } from './context'
 import { Skyny3D } from './load3d'
 import { can3D } from './look'
@@ -26,7 +27,10 @@ import { CONFETTI_MS, useAchievements } from './achievements'
 import { Celebration } from './Celebration'
 import { useDaySummary } from './daySummary'
 import { YAWN_MS, moodOf, takeMoodQuip } from './mood'
+import { askSkyny } from '../chat/ask'
+import type { SkynyAction } from './commands'
 import { SkynyApproval } from './SkynyApproval'
+import { SkynyCommands } from './SkynyCommands'
 import { SkynyOrbit } from './SkynyOrbit'
 import {
   awaySummary,
@@ -110,8 +114,9 @@ function useViewport() {
  * Tiene su humor según la hora (`mood.ts`): lo que dice al tocarlo sin nada que contar y cada cuánto
  * bosteza cambian de la mañana a la noche, el viernes por la tarde y el fin de semana.
  *
- * Atajos de teclado (sin estar escribiendo): «S» lo esconde o lo trae, y «.» le hace decir por
- * dónde va.
+ * Atajos de teclado (sin estar escribiendo): «S» lo esconde o lo trae, «.» le hace decir por
+ * dónde va y «/» (o doble clic en él) abre a su lado una línea para escribirle órdenes («estado»,
+ * «ir a workflows», «aprobaciones»…); lo que no entiende se lo pregunta al chat.
  *
  * Con `away` (la cortina del chat abierta) se va volando y se desmonta; al cerrarla vuelve.
  * Sin WebGL o con movimiento reducido no sale (el 2D de la barra ya cuenta lo mismo).
@@ -131,9 +136,13 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
   } = useCompanion()
   // Con algo esperando tu aprobación, tocarlo abre el panel para aprobar desde aquí.
   const [approvalOpen, setApprovalOpen] = useState(false)
+  // Los comandos: doble clic en Skyny o «/» abren una línea para escribirle órdenes.
+  const [commandsOpen, setCommandsOpen] = useState(false)
+  const navigate = useNavigate()
   const root = useRef<HTMLDivElement>(null)
   const [fly, setFly] = useState<{ dx: number; dy: number } | null>(null)
   if (approvalOpen && (pendingApprovals === 0 || away)) setApprovalOpen(false)
+  if (commandsOpen && away) setCommandsOpen(false)
   // La ejecución que sigue: su fase decide el estado (pensando, programando, probando…).
   const run = focusRun(activeRuns)
   const state = useSettledState(run ? richRunState(expression, run, run.stages) : expression)
@@ -254,6 +263,12 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       const key = skynyKey(e)
       if (key === 'toggle') setTucked((t) => !t)
+      if (key === 'commands') {
+        e.preventDefault()
+        setTucked(false)
+        setApprovalOpen(false)
+        setCommandsOpen(true)
+      }
       if (key === 'tell') {
         setTucked(false)
         setBoop((n) => n + 1)
@@ -381,6 +396,16 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
       setFly(null)
     }
   }, [flyFor])
+
+  const runCommand = (action: SkynyAction) => {
+    if (action.kind === 'go') void navigate(action.to)
+    else if (action.kind === 'status') {
+      setBoop((n) => n + 1)
+      sayOnScouter(statusLine())
+    } else if (action.kind === 'approve') setApprovalOpen(true)
+    else if (action.kind === 'hide') setTucked(true)
+    else askSkyny(action.text)
+  }
 
   if (!prefs.floating || !three || !mounted) return null
 
@@ -546,6 +571,10 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
           onPointerCancel={(e) => finish(e, true)}
           onLostPointerCapture={(e) => finish(e, false)}
           onContextMenu={(e) => e.preventDefault()}
+          onDoubleClick={() => {
+            setApprovalOpen(false)
+            setCommandsOpen(true)
+          }}
         />
         {!away && (
           <SkynyOrbit
@@ -553,6 +582,19 @@ export function FloatingSkyny({ away: hidden = false }: { away?: boolean }) {
             notices={notices}
             now={now}
             toward={(Math.atan2(0.5 - at.y, 0.5 - at.x) * 180) / Math.PI}
+          />
+        )}
+        {commandsOpen && (
+          <SkynyCommands
+            side={at.x > 0.5 ? 'right' : 'left'}
+            above={at.y > 0.4}
+            context={{
+              runs: activeRuns.map((r) => ({ id: r.id, key: runKey(r) })),
+              focus: run ? runKey(run) : null,
+              pendingApprovals,
+            }}
+            onRun={runCommand}
+            onClose={() => setCommandsOpen(false)}
           />
         )}
         {approvalOpen && (

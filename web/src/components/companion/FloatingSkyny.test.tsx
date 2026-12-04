@@ -4,6 +4,7 @@ import { FloatingSkyny } from './FloatingSkyny'
 import { floatGesture, orbitAfter } from './float'
 import { resetCompanionPrefsCache } from './prefs'
 import { clearScouter } from './scouter'
+import { takePendingAsk } from '../chat/ask'
 
 // Lo que recibe el Skyny 3D (sin three): la orientación y los «pop».
 const seen = vi.hoisted(() => ({ props: {} as Record<string, unknown> }))
@@ -31,6 +32,8 @@ const companion = vi.hoisted(() => ({
   },
 }))
 vi.mock('./context', () => ({ useCompanion: () => companion.value }))
+const navigate = vi.hoisted(() => ({ fn: (() => {}) as (to: string) => void }))
+vi.mock('react-router', () => ({ useNavigate: () => (to: string) => navigate.fn(to) }))
 // El resumen del día pide métricas a la API: aquí lo dice el test.
 const day = vi.hoisted(() => ({ line: null as string | null, done: () => {} }))
 vi.mock('./daySummary', () => ({ useDaySummary: () => day }))
@@ -289,6 +292,38 @@ describe('logros de Skyny', () => {
     expect(document.querySelector('.celebration')).not.toBeNull()
     act(() => void vi.advanceTimersByTime(2_400))
     expect(document.querySelector('.celebration')).toBeNull()
+  })
+})
+
+describe('comandos de Skyny', () => {
+  it('«/» o doble clic abren la línea de órdenes; Enter hace la elegida', async () => {
+    const went: string[] = []
+    navigate.fn = (to) => went.push(to)
+    await mount()
+    expect(screen.queryByRole('combobox', { name: 'Orden para Skyny' })).toBeNull()
+    fireEvent.keyDown(window, { key: '/' })
+    const line = screen.getByRole('combobox', { name: 'Orden para Skyny' })
+    fireEvent.change(line, { target: { value: 'ir a work' } })
+    fireEvent.keyDown(line, { key: 'Enter' })
+    expect(went).toEqual(['/workflows'])
+    expect(screen.queryByRole('combobox', { name: 'Orden para Skyny' })).toBeNull()
+    fireEvent.doubleClick(hit())
+    expect(screen.getByRole('combobox', { name: 'Orden para Skyny' })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
+    expect(screen.queryByRole('combobox', { name: 'Orden para Skyny' })).toBeNull()
+  })
+
+  it('lo que no entiende se lo pregunta al chat', async () => {
+    const asked = vi.fn()
+    window.addEventListener('skyny-ask', asked)
+    await mount()
+    fireEvent.keyDown(window, { key: '/' })
+    const line = screen.getByRole('combobox', { name: 'Orden para Skyny' })
+    fireEvent.change(line, { target: { value: '¿qué falló ayer?' } })
+    fireEvent.keyDown(line, { key: 'Enter' })
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(takePendingAsk()).toBe('¿qué falló ayer?')
+    window.removeEventListener('skyny-ask', asked)
   })
 })
 

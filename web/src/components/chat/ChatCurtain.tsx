@@ -11,6 +11,7 @@ import { CURTAIN_DOWN_MS, CURTAIN_SKYNY_ENTER_MS, CURTAIN_SKYNY_EXIT_MS } from '
 import { usePulse } from '../companion/usePulse'
 import { ErrorMessage } from '../ErrorMessage'
 import { Icon } from '../icons/Icon'
+import { takePendingAsk } from './ask'
 import { ChatMessages } from './ChatMessages'
 import {
   CHAT_LED,
@@ -194,6 +195,16 @@ export function ChatCurtain({
     setText('')
     send.mutate(body)
   }
+  // Una pregunta que llega de los comandos del Skyny flotante: se envía al abrirse.
+  const sendNow = useRef(submit)
+  useEffect(() => {
+    sendNow.current = submit
+  })
+  useEffect(() => {
+    if (!open) return
+    const asked = takePendingAsk()
+    if (asked) sendNow.current(asked)
+  }, [open])
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     submit(text)

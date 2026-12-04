@@ -92,12 +92,13 @@ export function flyOffset(
 }
 
 /**
- * Los atajos de Skyny flotante: «S» lo esconde o lo trae y «.» le hace decir por dónde va. Solo
+ * Los atajos de Skyny flotante: «S» lo esconde o lo trae, «.» le hace decir por dónde va y «/»
+ * abre sus comandos. Solo
  * sin teclas modificadoras y si no estás escribiendo (en un campo, un editor o un menú).
  */
 export function skynyKey(
   e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'repeat' | 'target'>,
-): 'toggle' | 'tell' | null {
+): 'toggle' | 'tell' | 'commands' | null {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null
   const el = e.target instanceof Element ? e.target : null
   if (
@@ -108,5 +109,6 @@ export function skynyKey(
     return null
   if (e.key === 's' || e.key === 'S') return 'toggle'
   if (e.key === '.') return 'tell'
+  if (e.key === '/') return 'commands'
   return null
 }
