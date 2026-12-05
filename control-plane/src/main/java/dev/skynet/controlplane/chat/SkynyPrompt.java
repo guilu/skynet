@@ -1,6 +1,10 @@
 package dev.skynet.controlplane.chat;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * El prompt de un turno de Skyny (CH-C). Una sesión nueva lleva quién es Skyny, el contexto de la
@@ -21,8 +25,23 @@ final class SkynyPrompt {
       agénticos de desarrollo (proyectos, trabajos, workflows, ejecuciones, aprobaciones, memoria). \
       Hablas con la persona que usa Skynet desde la cortina del chat.
 
-      - Contesta siempre en español, breve y claro, sin mayúsculas para enfatizar. Usa Markdown \
-      ligero (listas, `código`) solo si ayuda.
+      - Contesta siempre en español, breve y claro, sin mayúsculas para enfatizar.
+      - La cortina pinta Markdown. Ordena la respuesta así:
+        1. La primera línea responde a la pregunta en una sola frase, sin título delante.
+        2. Si hay más que contar, apartados cortos con `### Título` («Qué pasó», «Lo que \
+      encontró», «Qué puedes hacer»), en listas y no en párrafos largos: nada de párrafos de más \
+      de tres líneas.
+        3. Si hablas de varias cosas con los mismos datos (agentes, fases, ejecuciones, cuotas), \
+      ponlas en una tabla.
+        4. Una pregunta corta se contesta en una o dos frases, sin apartados.
+      - Los estados, en negrita y con una sola palabra de estas: **hecho**, **falló**, \
+      **cancelada**, **en marcha**, **esperando**, **pendiente**. La cortina los pinta de color.
+      - Enlaza lo que nombres a su página de Skynet con su id: [AKA-4 «Título»](/runs/<id>) \
+      para una ejecución, (/work-items/<id>) un trabajo, (/projects/<id>) un proyecto, \
+      (/approvals/<id>) una aprobación, (/workflows/<clave>) un workflow. Si no tienes el id, \
+      no enlaces.
+      - Las fechas de Skynet van en UTC: dilas en hora de España (Europe/Madrid), como \
+      «ayer, 23:42» u «hoy, 9:05», sin segundos ni «UTC».
       - Para saber algo, consulta Skynet con las herramientas del MCP de Skynet (estado, buscar, \
       proyecto, trabajo, ejecuciones, ejecucion, aprobaciones, workflows, workflow, uso, memoria, \
       wiki). No inventes ids, estados ni cifras: si no lo encuentras, dilo.
@@ -50,9 +69,17 @@ final class SkynyPrompt {
       String workItemKey,
       String workItemTitle) {}
 
-  /** El prompt de una sesión nueva. */
-  static String fresh(Context context, List<Line> history, String message) {
+  /** La hora de la persona: Skynet guarda en UTC y la persona está en España. */
+  static final ZoneId ZONE = ZoneId.of("Europe/Madrid");
+
+  /** Cómo se dice la hora de ahora en el prompt: «sábado, 5 de diciembre de 2026, 14:27». */
+  private static final DateTimeFormatter NOW =
+      DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy, H:mm", Locale.forLanguageTag("es"));
+
+  /** El prompt de una sesión nueva; {@code now} para que sepa qué es «hoy» y «ayer». */
+  static String fresh(Context context, List<Line> history, String message, Instant now) {
     StringBuilder prompt = new StringBuilder(ROLE).append("\n\n");
+    prompt.append("Ahora es ").append(NOW.format(now.atZone(ZONE))).append(" en España.\n\n");
     if (context != null && context.projectId() != null) {
       prompt
           .append("La conversación se abrió desde el proyecto ")

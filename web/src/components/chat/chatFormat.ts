@@ -1,5 +1,5 @@
-import type { ChatMessage } from '../../api'
-import type { StatusTone } from '../../format'
+import type { ChatMessage, StageRun } from '../../api'
+import { formatClock, type StatusTone } from '../../format'
 
 /**
  * Un intercambio de la conversación (CV-A): la pregunta de la persona y lo que Skyny contestó. Sin
@@ -89,4 +89,51 @@ const STATUS_WORDS: Record<string, StatusTone> = {
 
 export function statusWordTone(text: string): StatusTone | null {
   return STATUS_WORDS[text.trim().toLowerCase()] ?? null
+}
+
+/** Las ejecuciones que enlaza una respuesta de Skyny (`/runs/<id>`), sin repetir y como mucho 2. */
+export function linkedRuns(text: string): string[] {
+  const ids = [...text.matchAll(/\]\(\/runs\/([0-9a-f-]{36})(?:[?#][^)]*)?\)/gi)].map((m) =>
+    m[1].toLowerCase(),
+  )
+  return [...new Set(ids)].slice(0, 2)
+}
+
+/**
+ * Los tramos de la ficha: una fase por grupo y, en una fase `parallel`, uno por cada fase hija. Las
+ * hijas no salen sueltas.
+ */
+export function runSegments(stages: StageRun[]): { key: string; parts: StageRun[] }[] {
+  const children = new Set(stages.flatMap((s) => s.children))
+  const byKey = new Map(stages.map((s) => [s.stageKey, s]))
+  return stages
+    .filter((s) => !children.has(s.stageKey))
+    .map((s) => ({
+      key: s.stageKey,
+      parts:
+        s.children.length > 0
+          ? s.children.map((k) => byKey.get(k)).filter((c): c is StageRun => c != null)
+          : [s],
+    }))
+}
+
+/** «hoy, 14:05», «ayer, 23:42» o «3 dic, 9:10», en la hora del navegador. */
+export function when(iso: string, now = new Date()): string {
+  const d = new Date(iso)
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const diff = Math.round((day(now) - day(d)) / 86_400_000)
+  const label =
+    diff === 0
+      ? 'hoy'
+      : diff === 1
+        ? 'ayer'
+        : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '')
+  return `${label}, ${formatClock(iso)}`
+}
+
+/** El primer bloque de una respuesta (hasta la primera línea en blanco) y lo demás. */
+export function splitLead(text: string): [string, string] {
+  const trimmed = text.trim()
+  const at = trimmed.search(/\n\s*\n/)
+  return at < 0 ? [trimmed, ''] : [trimmed.slice(0, at), trimmed.slice(at).trim()]
 }

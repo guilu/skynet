@@ -290,7 +290,10 @@ public class Conversations {
         previous.isPresent()
             ? message.body()
             : SkynyPrompt.fresh(
-                context(conversation), history(conversation.id(), message.seq()), message.body());
+                context(conversation),
+                history(conversation.id(), message.seq()),
+                message.body(),
+                time.now());
     chats.queue(
         conversation.id(), message.id(), conversation.model(), prompt, previous.orElse(null));
     return ConversationState.ANSWERING;

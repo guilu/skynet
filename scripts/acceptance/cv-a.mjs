@@ -277,6 +277,34 @@ export function browserApi(page, url) {
   }
 }
 
+/** Abre Chromium con la web de `cfg.url` y entra con el usuario de la configuración. */
+export async function openBrowser(cfg) {
+  const require = createRequire(join(process.cwd(), 'web', 'package.json'))
+  const { chromium } = require('playwright')
+  // SKYNET_ACCEPT_CHROMIUM: un Chromium ya instalado, si el de Playwright no está descargado.
+  const executablePath = process.env.SKYNET_ACCEPT_CHROMIUM || undefined
+  const browser = await chromium.launch({ executablePath })
+  try {
+    const page = await (
+      await browser.newContext({ viewport: { width: 1480, height: 920 } })
+    ).newPage()
+    page.setDefaultTimeout(15_000)
+    await page.goto(cfg.url + '/')
+    // Sale el login o, con sesión, la web.
+    await page.getByLabel('Contraseña').or(page.locator('.topbar')).first().waitFor()
+    if (await page.getByLabel('Contraseña').isVisible()) {
+      await page.getByLabel('Usuario').fill(cfg.user)
+      await page.getByLabel('Contraseña').fill(cfg.password)
+      await page.getByRole('button', { name: 'Entrar' }).click()
+      await page.getByLabel('Contraseña').waitFor({ state: 'detached' })
+    }
+    return { browser, page }
+  } catch (e) {
+    await browser.close()
+    throw e
+  }
+}
+
 async function main() {
   let browser
   let cfg
@@ -289,24 +317,9 @@ async function main() {
       cfg = config()
       const out = join(cfg.out, FASE)
       mkdirSync(out, { recursive: true })
-      const require = createRequire(join(process.cwd(), 'web', 'package.json'))
-      const { chromium } = require('playwright')
-      // SKYNET_ACCEPT_CHROMIUM: un Chromium ya instalado, si el de Playwright no está descargado.
-      const executablePath = process.env.SKYNET_ACCEPT_CHROMIUM || undefined
-      browser = await chromium.launch({ executablePath })
-      const page = await (
-        await browser.newContext({ viewport: { width: 1480, height: 920 } })
-      ).newPage()
-      page.setDefaultTimeout(15_000)
-      await page.goto(cfg.url + '/')
-      // Sale el login o, con sesión, la web.
-      await page.getByLabel('Contraseña').or(page.locator('.topbar')).first().waitFor()
-      if (await page.getByLabel('Contraseña').isVisible()) {
-        await page.getByLabel('Usuario').fill(cfg.user)
-        await page.getByLabel('Contraseña').fill(cfg.password)
-        await page.getByRole('button', { name: 'Entrar' }).click()
-        await page.getByLabel('Contraseña').waitFor({ state: 'detached' })
-      }
+      const opened = await openBrowser(cfg)
+      browser = opened.browser
+      const page = opened.page
       deps = { page, out, api: browserApi(page, cfg.url) }
       return { ...(await prepare(cfg, deps)), ...deps }
     },
