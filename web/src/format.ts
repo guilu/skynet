@@ -6,6 +6,9 @@ const time = new Intl.DateTimeFormat('es-ES', { timeStyle: 'medium' })
 
 export const formatDateTime = (iso: string | null) => (iso ? dateTime.format(new Date(iso)) : '—')
 export const formatTime = (iso: string) => time.format(new Date(iso))
+const clock = new Intl.DateTimeFormat('es-ES', { timeStyle: 'short' })
+/** Hora sin segundos: «12:04». */
+export const formatClock = (iso: string) => clock.format(new Date(iso))
 
 const stamp = new Intl.DateTimeFormat('es-ES', {
   day: '2-digit',

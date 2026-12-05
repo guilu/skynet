@@ -10,14 +10,14 @@ Lo que se decidió antes de empezar (estudio de viabilidad y boceto, 15 de novie
 - Las conversaciones **se guardan** y se pueden retomar; su resumen va a la memoria del proyecto (CH-F).
 - La cortina **se superpone** a la web con el fondo atenuado, y Skyny sale siempre grande (CH-D, CH-E).
 
-| Parte | Qué hace |
-|---|---|
+| Parte                                                     | Qué hace                                                                            |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | CH-A ([#335](https://github.com/guilu/skynet/issues/335)) | Conversaciones y mensajes en la base de datos, y su API. Todavía no contesta nadie. |
-| CH-B ([#336](https://github.com/guilu/skynet/issues/336)) | El MCP de Skynet y las acciones por confirmar. |
-| CH-C ([#337](https://github.com/guilu/skynet/issues/337)) | El turno de Skyny en el runner. |
-| CH-D ([#338](https://github.com/guilu/skynet/issues/338)) | La cortina en la web. |
-| CH-E ([#339](https://github.com/guilu/skynet/issues/339)) | Skyny vivo en la cortina. |
-| CH-F ([#340](https://github.com/guilu/skynet/issues/340)) | El resumen a la memoria del proyecto. |
+| CH-B ([#336](https://github.com/guilu/skynet/issues/336)) | El MCP de Skynet y las acciones por confirmar.                                      |
+| CH-C ([#337](https://github.com/guilu/skynet/issues/337)) | El turno de Skyny en el runner.                                                     |
+| CH-D ([#338](https://github.com/guilu/skynet/issues/338)) | La cortina en la web.                                                               |
+| CH-E ([#339](https://github.com/guilu/skynet/issues/339)) | Skyny vivo en la cortina.                                                           |
+| CH-F ([#340](https://github.com/guilu/skynet/issues/340)) | El resumen a la memoria del proyecto.                                               |
 
 ## La cortina
 
@@ -26,6 +26,9 @@ En la web (CH-D), «Pregúntale a Skyny» en la barra superior, o **⌘J / Ctrl+
 - **Skyny grande** arriba y centrado (240 px; 180 en el móvil, 150 con conversación), con lo que hace debajo. Con conversación, pone cara de lo que pasa (CH-E, ver «Skyny en la cortina»).
 - **Sin conversación:** «¿En qué te ayudo?», el prompt y tres sugerencias según la página (un trabajo, un proyecto, una ejecución o cualquier otra). La primera pregunta crea la conversación, ligada al trabajo o al proyecto que se estaba viendo.
 - **Con conversación:** los mensajes de la persona a la derecha y los de Skyny en markdown (sin HTML ni imágenes; los enlaces internos llevan a la página y cierran la cortina). Mientras Skyny contesta no se puede escribir, pero sí **parar** el turno.
+- **En el escritorio ancho (≥ 1100 px) con conversación** (CV-A), la cortina va en dos columnas: a la izquierda Skyny a 300 px, lo que hace y el índice «En esta conversación» (una línea por pregunta, con la que se está leyendo marcada); a la derecha la conversación. En pantallas más estrechas y en el móvil, Skyny va arriba como siempre.
+- **Intercambios** (CV-A): cada pregunta encabeza su bloque y se queda arriba mientras se lee su respuesta. Al llegar una respuesta nueva, las anteriores se pliegan a su primera línea («Ver la respuesta · N líneas»), salvo las que tienen una acción esperando; un clic en la pregunta o «Plegar» pliega y despliega. Una respuesta de más de 14 líneas o 1 400 caracteres se corta con «Ver todo». Alt+↑/↓ salta entre preguntas y «↓ Ir a la última» vuelve al final. Debajo de cada respuesta, el modelo y la hora.
+- **Formato** (CV-A): las respuestas tienen estilo propio para apartados, listas, tablas y código, y una palabra de estado suelta en negrita o como código (`**falló**`, `` `FAILED` ``, hecho, cancelada, en marcha…) sale como píldora de estado.
 - **Tarjetas:** cada acción propuesta sale como una pregunta con su resumen y los botones Confirmar (con el verbo de la acción) y Cancelar. Ya decidida, dice cómo quedó y enlaza lo que se hizo (la ejecución, el trabajo, la aprobación…).
 - **Al día:** la cortina escucha el stream de eventos de la conversación (`/api/events/stream?aggregateId=<conversación>&types=chat.*`) y, mientras Skyny contesta, pregunta además cada 4 s.
 - **Conversaciones:** la lista de las recientes para retomar una; «Nueva» empieza otra. La cortina recuerda la última (`skynet.chat.conversation` en el navegador) y sigue en ella al volver a abrirla.
@@ -34,16 +37,16 @@ En la web (CH-D), «Pregúntale a Skyny» en la barra superior, o **⌘J / Ctrl+
 
 Con conversación, la cara de Skyny, el letrero de su pantalla y lo que dice debajo siguen al turno (CH-E). Si pasan varias cosas a la vez, manda la primera de la tabla:
 
-| Qué pasa | Cara | Letrero | Debajo |
-|---|---|---|---|
-| No se pudo enviar el mensaje o parar el turno | Error | ERROR | «Algo ha fallado» |
-| Se está enviando el mensaje o Skyny contesta | Pensando | PENSANDO... | «Pensando…» |
-| Se está confirmando una acción | Ejecutando | EN MARCHA | «Haciéndolo…» |
-| Una acción se acaba de hacer (4 s) | Éxito | HECHO | «Hecho» |
-| Una acción acaba de fallar, o el turno no pudo contestar (4 s) | Error | ERROR | «Algo ha fallado» |
-| Ningún runner atiende el chat | Sin conexión | SIN RED | «Ningún runner me atiende ahora» |
-| Hay una acción esperando | Te necesita | CONFIRMA | «Esperando tu confirmación» |
-| Nada de lo anterior | Reposo | HOLA | «En reposo» |
+| Qué pasa                                                       | Cara         | Letrero     | Debajo                           |
+| -------------------------------------------------------------- | ------------ | ----------- | -------------------------------- |
+| No se pudo enviar el mensaje o parar el turno                  | Error        | ERROR       | «Algo ha fallado»                |
+| Se está enviando el mensaje o Skyny contesta                   | Pensando     | PENSANDO... | «Pensando…»                      |
+| Se está confirmando una acción                                 | Ejecutando   | EN MARCHA   | «Haciéndolo…»                    |
+| Una acción se acaba de hacer (4 s)                             | Éxito        | HECHO       | «Hecho»                          |
+| Una acción acaba de fallar, o el turno no pudo contestar (4 s) | Error        | ERROR       | «Algo ha fallado»                |
+| Ningún runner atiende el chat                                  | Sin conexión | SIN RED     | «Ningún runner me atiende ahora» |
+| Hay una acción esperando                                       | Te necesita  | CONFIRMA    | «Esperando tu confirmación»      |
+| Nada de lo anterior                                            | Reposo       | HOLA        | «En reposo»                      |
 
 Cada cara se queda un mínimo en pantalla, como en el resto de la web; las urgentes (te necesita, error, sin conexión) entran enseguida. El turno que no pudo contestar se reconoce porque el mensaje de Skyny empieza por «No he podido contestar»; solo cuenta si llega con la cortina abierta, no al retomar una conversación antigua. Sin conversación, Skyny está en reposo.
 
@@ -53,13 +56,13 @@ Mientras la cortina está abierta, los Skyny 3D de la página (Inicio, En curso,
 
 Una **conversación** (tabla `conversation`) tiene:
 
-| Campo | Qué es |
-|---|---|
-| Título | El que se le da, o la primera línea del primer mensaje (hasta 80 caracteres). Sin ninguno, «Conversación nueva». |
-| Contexto | El proyecto y el trabajo desde los que se abrió, si los hay. Con un trabajo basta: el proyecto sale de él. Si se purga el proyecto o el trabajo, la conversación sigue, sin contexto. |
-| Proveedor y modelo | `claude-code` y `haiku`. |
-| Estado | `IDLE` (nadie contesta ni falta nada), `ANSWERING` (Skyny está contestando, desde CH-C) u `OFFLINE` (el último mensaje no tiene quien lo conteste). |
-| Archivada | Una conversación archivada sale de la lista y ya no admite mensajes, pero se sigue leyendo. |
+| Campo              | Qué es                                                                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Título             | El que se le da, o la primera línea del primer mensaje (hasta 80 caracteres). Sin ninguno, «Conversación nueva».                                                                      |
+| Contexto           | El proyecto y el trabajo desde los que se abrió, si los hay. Con un trabajo basta: el proyecto sale de él. Si se purga el proyecto o el trabajo, la conversación sigue, sin contexto. |
+| Proveedor y modelo | `claude-code` y `haiku`.                                                                                                                                                              |
+| Estado             | `IDLE` (nadie contesta ni falta nada), `ANSWERING` (Skyny está contestando, desde CH-C) u `OFFLINE` (el último mensaje no tiene quien lo conteste).                                   |
+| Archivada          | Una conversación archivada sale de la lista y ya no admite mensajes, pero se sigue leyendo.                                                                                           |
 
 Sus **mensajes** (tabla `conversation_message`) van en orden (`seq`, desde 1). Cada uno tiene su autor (`USER` o `SKYNY`), su texto (hasta 8 000 caracteres) y sus tarjetas (`cards`: una ejecución, una entrada de memoria, una acción por confirmar). El texto pasa por la misma redacción de secretos que los eventos y la memoria.
 
@@ -69,25 +72,25 @@ Cada mensaje de la persona lo contesta un **turno de Skyny** en un runner (CH-C,
 
 ## API
 
-| Llamada | Qué hace |
-|---|---|
-| `POST /api/conversations` | Crea una conversación. Cuerpo: `projectId`, `workItemId`, `title` y `message`, todos opcionales. Devuelve `{conversation, messages}`. |
-| `GET /api/conversations` | Las conversaciones, la de actividad más reciente primero. `projectId` filtra por proyecto; `archived` es `false` (por defecto), `true` o `all`; `limit` va de 1 a 100 (20 por defecto). |
-| `GET /api/conversations/{id}` | La conversación con todos sus mensajes. |
-| `POST /api/conversations/{id}/messages` | Escribe un mensaje: `{"body": "…"}`. Devuelve `{message, conversation}`. 409 si está archivada o si Skyny aún contesta el anterior. |
-| `POST /api/conversations/{id}/stop` | Para el turno de Skyny en curso, si lo hay (CH-C). |
-| `POST /api/conversations/{id}/archive` | La archiva. Archivar una ya archivada no hace nada. |
+| Llamada                                 | Qué hace                                                                                                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/conversations`               | Crea una conversación. Cuerpo: `projectId`, `workItemId`, `title` y `message`, todos opcionales. Devuelve `{conversation, messages}`.                                                   |
+| `GET /api/conversations`                | Las conversaciones, la de actividad más reciente primero. `projectId` filtra por proyecto; `archived` es `false` (por defecto), `true` o `all`; `limit` va de 1 a 100 (20 por defecto). |
+| `GET /api/conversations/{id}`           | La conversación con todos sus mensajes.                                                                                                                                                 |
+| `POST /api/conversations/{id}/messages` | Escribe un mensaje: `{"body": "…"}`. Devuelve `{message, conversation}`. 409 si está archivada o si Skyny aún contesta el anterior.                                                     |
+| `POST /api/conversations/{id}/stop`     | Para el turno de Skyny en curso, si lo hay (CH-C).                                                                                                                                      |
+| `POST /api/conversations/{id}/archive`  | La archiva. Archivar una ya archivada no hace nada.                                                                                                                                     |
 
 ## Eventos
 
 Cada cambio deja un evento en el registro, con `aggregate_type = conversation` y la conversación como agregado, y la web lo recibe por el flujo en vivo de siempre (`/api/events/stream?types=chat.*`):
 
-| Evento | Cuándo | Datos |
-|---|---|---|
-| `chat.conversation.created` | Al crearla | `conversationId`, `title`, `projectId`, `workItemId`, `actor` |
-| `chat.message.created` | Con cada mensaje | `conversationId`, `messageId`, `seq`, `author` |
-| `chat.conversation.archived` | Al archivarla | `conversationId`, `actor` |
-| `chat.action.*` | Con cada acción por confirmar (ver abajo) | `conversationId`, `actionId`, `kind` |
+| Evento                         | Cuándo                                    | Datos                                                                                                   |
+| ------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `chat.conversation.created`    | Al crearla                                | `conversationId`, `title`, `projectId`, `workItemId`, `actor`                                           |
+| `chat.message.created`         | Con cada mensaje                          | `conversationId`, `messageId`, `seq`, `author`                                                          |
+| `chat.conversation.archived`   | Al archivarla                             | `conversationId`, `actor`                                                                               |
+| `chat.action.*`                | Con cada acción por confirmar (ver abajo) | `conversationId`, `actionId`, `kind`                                                                    |
 | `chat.conversation.summarized` | Al terminar el turno que la resume (CH-F) | `conversationId`, `agentRunId`, `outcome` (`saved`, `nothing` o `failed`), `observationId` si se guardó |
 
 Los eventos no llevan el texto de los mensajes: la web lo lee de la API.
@@ -96,19 +99,19 @@ Los eventos no llevan el texto de los mensajes: la web lo lee de la API.
 
 Skyny consulta Skynet con el **MCP de Skynet**, `skynet-runner skynet-mcp --url <control plane> --token-file <fichero>`, un servidor MCP por stdio como el de memoria (CH-B). Cada herramienta es una o varias llamadas `GET` a la API de siempre, así que Skyny ve lo mismo que la web:
 
-| Herramienta | Qué devuelve | Llama a |
-|---|---|---|
-| `estado` | Lo que está en marcha, lo que espera, lo que falló y los avisos | `/api/dashboard` |
-| `buscar` | Proyectos, trabajos y ejecuciones que casan con un texto (hasta 10 de cada) | `/api/projects`, `/api/work-items`, `/api/workflow-runs?q=` |
-| `proyecto` | Un proyecto y cómo va | `/api/projects/{id}/overview` |
-| `trabajo` | Un trabajo y sus ejecuciones | `/api/work-items/{id}/summary` y `/runs` |
-| `ejecuciones` | Las últimas 10, por estado, proyecto o texto | `/api/workflow-runs` |
-| `ejecucion` | Una ejecución con sus hallazgos | `/api/workflow-runs/{id}` y `/findings` |
-| `aprobaciones` | Las que esperan una decisión | `/api/approvals?status=PENDING` |
-| `workflows` y `workflow` | Los publicados, o uno con sus fases | `/api/workflows`, `/api/workflows/{clave}` |
-| `uso` | La cuota de cada proveedor y el coste por agente en 24h, 7d o 30d | `/api/usage/windows`, `/api/usage/agents` |
-| `memoria_buscar` y `memoria_leer` | La memoria de un proyecto, o una entrada | `/api/projects/{id}/memory`, `/api/memory/{id}` |
-| `wiki` | Las páginas de la wiki de un proyecto, o una entera | `/api/projects/{id}/wiki[/{página}]` |
+| Herramienta                       | Qué devuelve                                                                | Llama a                                                     |
+| --------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `estado`                          | Lo que está en marcha, lo que espera, lo que falló y los avisos             | `/api/dashboard`                                            |
+| `buscar`                          | Proyectos, trabajos y ejecuciones que casan con un texto (hasta 10 de cada) | `/api/projects`, `/api/work-items`, `/api/workflow-runs?q=` |
+| `proyecto`                        | Un proyecto y cómo va                                                       | `/api/projects/{id}/overview`                               |
+| `trabajo`                         | Un trabajo y sus ejecuciones                                                | `/api/work-items/{id}/summary` y `/runs`                    |
+| `ejecuciones`                     | Las últimas 10, por estado, proyecto o texto                                | `/api/workflow-runs`                                        |
+| `ejecucion`                       | Una ejecución con sus hallazgos                                             | `/api/workflow-runs/{id}` y `/findings`                     |
+| `aprobaciones`                    | Las que esperan una decisión                                                | `/api/approvals?status=PENDING`                             |
+| `workflows` y `workflow`          | Los publicados, o uno con sus fases                                         | `/api/workflows`, `/api/workflows/{clave}`                  |
+| `uso`                             | La cuota de cada proveedor y el coste por agente en 24h, 7d o 30d           | `/api/usage/windows`, `/api/usage/agents`                   |
+| `memoria_buscar` y `memoria_leer` | La memoria de un proyecto, o una entrada                                    | `/api/projects/{id}/memory`, `/api/memory/{id}`             |
+| `wiki`                            | Las páginas de la wiki de un proyecto, o una entera                         | `/api/projects/{id}/wiki[/{página}]`                        |
 
 Los ids se comprueban antes de ponerlos en la ruta y lo que pasa de 30 000 caracteres se recorta.
 
@@ -128,14 +131,14 @@ El turno de Skyny (CH-C) lo pedirá al empezar y lo revocará al terminar. Para 
 
 Skyny no cambia nada por su cuenta. Cuando la persona le pide algo que cambia Skynet, Skyny lo **propone**, y la propuesta espera en la conversación hasta que la persona la confirma o la rechaza en la web (tabla `conversation_action`).
 
-| Herramienta del MCP | Qué propone | Tipo |
-|---|---|---|
-| `lanzar` | Lanzar la última versión de un workflow sobre un trabajo, en su repositorio o en otro del proyecto | `LAUNCH` |
-| `crear_trabajo` | Crear un trabajo en un proyecto | `CREATE_WORK_ITEM` |
-| `cancelar` | Cancelar una ejecución que no ha terminado | `CANCEL_RUN` |
-| `reintentar` | Reintentar una fase de una ejecución | `RETRY_STAGE` |
-| `decidir` | Aprobar, rechazar o pedir cambios en una aprobación pendiente (las dos últimas, con comentario) | `DECIDE_APPROVAL` |
-| `memoria_guardar` | Guardar una entrada en la memoria del proyecto | `SAVE_MEMORY` |
+| Herramienta del MCP | Qué propone                                                                                        | Tipo               |
+| ------------------- | -------------------------------------------------------------------------------------------------- | ------------------ |
+| `lanzar`            | Lanzar la última versión de un workflow sobre un trabajo, en su repositorio o en otro del proyecto | `LAUNCH`           |
+| `crear_trabajo`     | Crear un trabajo en un proyecto                                                                    | `CREATE_WORK_ITEM` |
+| `cancelar`          | Cancelar una ejecución que no ha terminado                                                         | `CANCEL_RUN`       |
+| `reintentar`        | Reintentar una fase de una ejecución                                                               | `RETRY_STAGE`      |
+| `decidir`           | Aprobar, rechazar o pedir cambios en una aprobación pendiente (las dos últimas, con comentario)    | `DECIDE_APPROVAL`  |
+| `memoria_guardar`   | Guardar una entrada en la memoria del proyecto                                                     | `SAVE_MEMORY`      |
 
 - **Al proponer** se comprueba lo que pide: que el trabajo, el workflow, la ejecución o la aprobación existen y que la acción tiene sentido (no se propone cancelar una ejecución terminada). Si no, Skyny recibe el motivo y lo corrige. Queda un resumen para la tarjeta, como «Lanzar implementar-tarea (v3) en AKA-12 «Exportar notas»».
 - **Al confirmar** se hace con el servicio de siempre, como si se hiciera desde su pantalla, a nombre de «`<persona> vía chat`» para la auditoría. El resultado queda en la acción como tarjeta (la ejecución, el trabajo, la aprobación o la entrada de memoria, con su enlace). Si el servicio la rechaza en ese momento (por ejemplo, la fase no se puede reintentar), queda `FAILED` con el motivo; no se reintenta.
@@ -143,12 +146,12 @@ Skyny no cambia nada por su cuenta. Cuando la persona le pide algo que cambia Sk
 - Una propuesta **caduca** a la hora (`EXPIRED`), y una conversación tiene como mucho **5** pendientes a la vez. En una conversación archivada no se confirma nada.
 - Estados: `PENDING`, `CONFIRMED`, `REJECTED`, `EXPIRED` y `FAILED`.
 
-| Llamada | Quién | Qué hace |
-|---|---|---|
-| `POST /api/runner/chat/actions` | Skyny, con el token de la conversación | Propone: `{"kind": "LAUNCH", "input": {…}}`. 401 sin un token que valga; 400, 404 o 409 si lo que pide no vale. |
-| `GET /api/conversations/{id}/actions` | La web | Las acciones de la conversación, de la más antigua a la más nueva. |
-| `POST /api/conversations/{id}/actions/{acción}/confirm` | La web | La confirma y la hace. 409 si ya no está pendiente. |
-| `POST /api/conversations/{id}/actions/{acción}/reject` | La web | La rechaza. 409 si ya no está pendiente. |
+| Llamada                                                 | Quién                                  | Qué hace                                                                                                        |
+| ------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `POST /api/runner/chat/actions`                         | Skyny, con el token de la conversación | Propone: `{"kind": "LAUNCH", "input": {…}}`. 401 sin un token que valga; 400, 404 o 409 si lo que pide no vale. |
+| `GET /api/conversations/{id}/actions`                   | La web                                 | Las acciones de la conversación, de la más antigua a la más nueva.                                              |
+| `POST /api/conversations/{id}/actions/{acción}/confirm` | La web                                 | La confirma y la hace. 409 si ya no está pendiente.                                                             |
+| `POST /api/conversations/{id}/actions/{acción}/reject`  | La web                                 | La rechaza. 409 si ya no está pendiente.                                                                        |
 
 El token de la conversación no llega a las rutas de la web: Skyny no puede confirmar lo que propone (403).
 
@@ -198,13 +201,13 @@ o solo `NADA` si no hay nada que guardar. Mientras se resume, la conversación e
 
 Lo que contesta se guarda como observación de la memoria del proyecto:
 
-| Campo | Valor |
-|---|---|
-| Tipo | `SESSION_SUMMARY` |
-| Tema | `chat/<conversación>`: el siguiente resumen de la misma conversación es una versión nueva de la misma observación |
-| Dónde | «Chat con Skyny: «título» (conversación <id>)» |
-| Etiquetas | `chat` |
-| Origen | `AGENT`, con la invocación del turno de resumen |
+| Campo     | Valor                                                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Tipo      | `SESSION_SUMMARY`                                                                                                                  |
+| Tema      | `chat/<conversación>`: el siguiente resumen de la misma conversación es una versión nueva de la misma observación                  |
+| Dónde     | «Chat con Skyny: «título» (conversación <id>)»                                                                                     |
+| Etiquetas | `chat`                                                                                                                             |
+| Origen    | `AGENT`, con la invocación del turno de resumen                                                                                    |
 | Confianza | **sin confirmar** (MV-A): no llega a los agentes en el bloque inicial hasta que una persona la confirme en la memoria del proyecto |
 
 Una respuesta sin el formato cuenta como «nada que guardar». Si guardarla falla (p. ej. el proyecto se archivó), el turno termina igual y la conversación vuelve a reposo; el evento `chat.conversation.summarized` dice qué pasó.

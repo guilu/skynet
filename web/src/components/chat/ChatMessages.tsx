@@ -1,18 +1,22 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
-import Markdown from 'react-markdown'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import Markdown, { type Components } from 'react-markdown'
 import { Link } from 'react-router'
 import remarkGfm from 'remark-gfm'
 import { api, type ChatAction, type ChatCard, type ChatMessage } from '../../api'
-import { formatTime } from '../../format'
+import { formatClock, formatTime } from '../../format'
 import { ErrorMessage } from '../ErrorMessage'
 import { safeLink } from '../run/artifacts'
 import { Button } from '../ui/Button'
-import { ACTION_CONFIRM, ACTION_QUESTION, DANGEROUS, DECIDE_KEY } from './chatContext'
+import { Pill } from '../ui/Pill'
+import { ACTION_CONFIRM, ACTION_QUESTION, DANGEROUS, DECIDE_KEY, modelName } from './chatContext'
+import { countLines, firstLine, isLong, splitTurns, statusWordTone } from './chatFormat'
 
 /**
- * Los mensajes de una conversación con Skyny: los de la persona a la derecha, los de Skyny en
- * markdown (sin HTML ni imágenes) con sus tarjetas debajo. `pending` es el mensaje que se está
+ * Los mensajes de una conversación con Skyny, por intercambios (CV-A): cada pregunta de la persona
+ * encabeza su bloque y se queda arriba mientras se lee su respuesta. Las respuestas de Skyny van en
+ * markdown (sin HTML ni imágenes) con sus tarjetas debajo; las largas se cortan con «Ver todo» y
+ * los intercambios anteriores se pliegan a su primera línea. `pending` es el mensaje que se está
  * enviando, para verlo en el acto.
  */
 export function ChatMessages({
@@ -21,6 +25,8 @@ export function ChatMessages({
   actions,
   pending,
   offline,
+  model,
+  folds,
   onNavigate,
   onDecided,
 }: {
@@ -29,38 +35,88 @@ export function ChatMessages({
   actions: ChatAction[] | undefined
   pending: string | null
   offline: boolean
+  /** El modelo de la conversación, para decir debajo de cada respuesta quién la dio. */
+  model?: string
+  /** Qué intercambios están plegados; sin él, ninguno. */
+  folds?: ChatFolds
   onNavigate: () => void
   /** Una acción recién confirmada o rechazada, con cómo ha quedado. */
   onDecided?: (action: ChatAction) => void
 }) {
+  const turns = splitTurns(messages)
+  // El intercambio en curso nunca se pliega solo: el último, o ninguno si se está enviando otro.
+  const lastOpen = pending ? turns.length : turns.length - 1
   return (
     <>
-      {messages.map((m) =>
-        m.author === 'USER' ? (
-          <div key={m.id} className="chat-user">
-            {m.body}
-          </div>
-        ) : (
-          <div key={m.id} className="chat-skyny">
-            <SkynyText text={m.body} onNavigate={onNavigate} />
-            {m.cards.map((card) =>
-              card.kind === 'action' && conversationId ? (
-                <ActionCard
-                  key={card.id}
-                  conversationId={conversationId}
-                  card={card}
-                  action={actions?.find((a) => a.id === card.id)}
-                  onNavigate={onNavigate}
-                  onDecided={onDecided}
-                />
-              ) : (
-                <ResultCard key={card.id} card={card} onNavigate={onNavigate} />
-              ),
+      {turns.map((turn, i) => {
+        const waiting = turn.answers.some((m) =>
+          m.cards.some(
+            (c) =>
+              c.kind === 'action' &&
+              (actions?.find((a) => a.id === c.id)?.status ?? 'PENDING') === 'PENDING',
+          ),
+        )
+        const folded =
+          turn.answers.length > 0 && (folds?.folded(turn.id, i < lastOpen && !waiting) ?? false)
+        const toggle = () => folds?.set(turn.id, !folded)
+        return (
+          <article key={turn.id} className="chat-turn" data-turn={turn.id}>
+            {turn.question && (
+              <div className="chat-q">
+                <button
+                  type="button"
+                  className="chat-user"
+                  aria-expanded={turn.answers.length > 0 ? !folded : undefined}
+                  title={turn.answers.length > 0 ? (folded ? 'Desplegar' : 'Plegar') : undefined}
+                  onClick={turn.answers.length > 0 ? toggle : undefined}
+                >
+                  {turn.question.body}
+                </button>
+              </div>
             )}
+            {folded ? (
+              <button type="button" className="chat-a chat-folded" onClick={toggle}>
+                <span className="chat-first">{firstLine(turn.answers[0].body)}</span>
+                <span className="chat-more">
+                  Ver la respuesta · {countLines(turn.answers.map((m) => m.body).join('\n'))} líneas
+                </span>
+              </button>
+            ) : (
+              turn.answers.map((m) => (
+                <SkynyAnswer
+                  key={m.id}
+                  message={m}
+                  model={model}
+                  onNavigate={onNavigate}
+                  onFold={turn.question ? toggle : undefined}
+                >
+                  {m.cards.map((card) =>
+                    card.kind === 'action' && conversationId ? (
+                      <ActionCard
+                        key={card.id}
+                        conversationId={conversationId}
+                        card={card}
+                        action={actions?.find((a) => a.id === card.id)}
+                        onNavigate={onNavigate}
+                        onDecided={onDecided}
+                      />
+                    ) : (
+                      <ResultCard key={card.id} card={card} onNavigate={onNavigate} />
+                    ),
+                  )}
+                </SkynyAnswer>
+              ))
+            )}
+          </article>
+        )
+      })}
+      {pending && (
+        <article className="chat-turn">
+          <div className="chat-q">
+            <span className="chat-user chat-sending">{pending}</span>
           </div>
-        ),
+        </article>
       )}
-      {pending && <div className="chat-user chat-sending">{pending}</div>}
       {offline && (
         <p className="chat-note" role="status">
           Ahora no hay ningún runner que atienda el chat. Tu mensaje queda guardado: vuelve a
@@ -71,38 +127,115 @@ export function ChatMessages({
   )
 }
 
-/** Lo que dice Skyny. Los enlaces internos (`/runs/…`) llevan a la página y cierran la cortina. */
+/** Qué intercambios están plegados: lo que la persona eligió o, si no eligió, lo de por defecto. */
+export interface ChatFolds {
+  folded: (turnId: string, byDefault: boolean) => boolean
+  set: (turnId: string, folded: boolean) => void
+}
+
+/** Una respuesta de Skyny: cortada si es larga, y debajo quién la dio, cuándo y «Plegar». */
+function SkynyAnswer({
+  message,
+  model,
+  onNavigate,
+  onFold,
+  children,
+}: {
+  message: ChatMessage
+  model?: string
+  onNavigate: () => void
+  onFold?: () => void
+  children: ReactNode
+}) {
+  const long = isLong(message.body)
+  const [open, setOpen] = useState(false)
+  const cut = long && !open
+  return (
+    <div className="chat-a chat-skyny" data-cut={cut || undefined}>
+      <div className="chat-body">
+        <SkynyText text={message.body} onNavigate={onNavigate} />
+        {children}
+      </div>
+      <div className="chat-foot">
+        {cut && (
+          <button type="button" className="chat-more" onClick={() => setOpen(true)}>
+            Ver todo · {countLines(message.body)} líneas
+          </button>
+        )}
+        <span className="chat-meta">
+          {[modelName(model), formatClock(message.createdAt)].join(' · ')}
+        </span>
+        {onFold && (
+          <button type="button" className="chat-fold" onClick={onFold}>
+            Plegar
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Lo que dice Skyny. Los enlaces internos (`/runs/…`) llevan a la página y cierran la cortina; las
+ * palabras de estado sueltas en negrita o como código («**falló**») salen como píldora de estado.
+ */
 function SkynyText({ text, onNavigate }: { text: string; onNavigate: () => void }) {
+  // Los componentes no pueden cambiar en cada render: react-markdown volvería a montar el texto.
+  const navigate = useRef(onNavigate)
+  useEffect(() => {
+    navigate.current = onNavigate
+  })
+  const components = useMemo<Components>(
+    () => ({
+      a: ({ href, children }) => {
+        if (href?.startsWith('/')) {
+          return (
+            <Link to={href} onClick={() => navigate.current()}>
+              {children}
+            </Link>
+          )
+        }
+        return href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer">
+            {children}
+          </a>
+        ) : (
+          <span>{children}</span>
+        )
+      },
+      strong: ({ children }) => asStatus(children) ?? <strong>{children}</strong>,
+      code: ({ children, className }) =>
+        className ? (
+          <code className={className}>{children}</code>
+        ) : (
+          (asStatus(children) ?? <code>{children}</code>)
+        ),
+      img: ({ alt }): ReactNode => <span className="muted">[imagen: {alt}]</span>,
+    }),
+    [],
+  )
   return (
     <div className="chat-text markdown">
       <Markdown
         remarkPlugins={[remarkGfm]}
         skipHtml
         urlTransform={(url) => (url.startsWith('/') && !url.startsWith('//') ? url : safeLink(url))}
-        components={{
-          a: ({ href, children }) => {
-            if (href?.startsWith('/')) {
-              return (
-                <Link to={href} onClick={onNavigate}>
-                  {children}
-                </Link>
-              )
-            }
-            return href ? (
-              <a href={href} target="_blank" rel="noopener noreferrer">
-                {children}
-              </a>
-            ) : (
-              <span>{children}</span>
-            )
-          },
-          img: ({ alt }): ReactNode => <span className="muted">[imagen: {alt}]</span>,
-        }}
+        components={components}
       >
         {text}
       </Markdown>
     </div>
   )
+}
+
+/** Una palabra de estado suelta («falló», «hecho», «cancelada») como píldora; si no, nada. */
+function asStatus(children: ReactNode): ReactNode {
+  const tone = typeof children === 'string' ? statusWordTone(children) : null
+  return tone ? (
+    <Pill tone={tone} className="chat-status">
+      {children}
+    </Pill>
+  ) : null
 }
 
 /** Una tarjeta con enlace: la ejecución lanzada, el trabajo creado… */

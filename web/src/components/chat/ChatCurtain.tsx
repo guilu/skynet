@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation } from 'react-router'
 import { api, ApiError, type ChatAction, type ChatThread, type StoredEvent } from '../../api'
 import { formatDateTime } from '../../format'
@@ -12,7 +12,10 @@ import { usePulse } from '../companion/usePulse'
 import { ErrorMessage } from '../ErrorMessage'
 import { Icon } from '../icons/Icon'
 import { takePendingAsk } from './ask'
-import { ChatMessages } from './ChatMessages'
+import { ChatIndex } from './ChatIndex'
+import { ChatMessages, type ChatFolds } from './ChatMessages'
+import { splitTurns } from './chatFormat'
+import { useTurnNav } from './useTurnNav'
 import {
   CHAT_LED,
   chatContext,
@@ -70,14 +73,27 @@ export function ChatCurtain({
   const { pathname } = useLocation()
   const queryClient = useQueryClient()
   const mobile = useMediaQuery('(max-width: 720px)')
+  // Escritorio ancho (CV-A): Skyny y el índice a la izquierda, la conversación a la derecha.
+  const wide = useMediaQuery('(min-width: 1100px)')
   const [conversationId, setConversationId] = useState<string | null>(readLast)
   const [view, setView] = useState<'chat' | 'history'>('chat')
   const [text, setText] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
+  const threadBox = useRef<HTMLDivElement>(null)
+  // Los intercambios que la persona ha plegado o desplegado a mano; el resto, lo de por defecto.
+  const [foldOverrides, setFoldOverrides] = useState<Record<string, boolean>>({})
+  const folds = useMemo<ChatFolds>(
+    () => ({
+      folded: (id, byDefault) => foldOverrides[id] ?? byDefault,
+      set: (id, folded) => setFoldOverrides((o) => (o[id] === folded ? o : { ...o, [id]: folded })),
+    }),
+    [foldOverrides],
+  )
 
   const choose = (id: string | null) => {
     setConversationId(id)
+    setFoldOverrides({})
     writeLast(id)
     setView('chat')
   }
@@ -161,6 +177,14 @@ export function ChatCurtain({
   const pending = send.isPending ? (send.variables ?? null) : null
   const answering = conversation?.state === 'ANSWERING'
   const talking = view === 'chat' && (messages.length > 0 || pending != null)
+  const side = wide && !mobile && talking
+  const turns = splitTurns(messages)
+  const nav = useTurnNav(
+    threadBox,
+    turns.map((t) => t.id),
+    folds,
+    open && talking,
+  )
 
   // Lo que acaba de pasar (una acción hecha o fallida, un turno que no pudo contestar) se ve un
   // momento en la cara de Skyny y luego vuelve a lo de siempre.
@@ -222,8 +246,8 @@ export function ChatCurtain({
     input.current?.focus()
   }
 
-  // Grande en el escritorio; con conversación, más pequeño para dejar sitio a los mensajes.
-  const size = mobile ? (talking ? 150 : 180) : talking ? 240 : 360
+  // Grande en el escritorio; con conversación, a 300 en su columna o más pequeño si va arriba.
+  const size = mobile ? (talking ? 150 : 180) : side ? 300 : talking ? 240 : 360
   // Entra cuando la cortina ha bajado del todo y se va antes de que suba.
   const stage = skynyLeaving
     ? { mode: 'exit' as const, key: 2, duration: CURTAIN_SKYNY_EXIT_MS }
@@ -249,6 +273,7 @@ export function ChatCurtain({
         <Dialog.Content
           className="curtain"
           data-talking={talking || undefined}
+          data-layout={side ? 'side' : undefined}
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => {
             e.preventDefault()
@@ -282,135 +307,158 @@ export function ChatCurtain({
             </Dialog.Close>
           </div>
 
-          <div className="curtain-skyny">
-            <SkynyLive
-              state={talking ? expression : 'calm'}
-              size={size}
-              message={talking ? CHAT_LED[expression] : undefined}
-              pulse={talking ? pulse : null}
-              micro={
-                pulse?.type === 'gate_passed'
-                  ? { type: 'celebrate', key: pulse.key }
-                  : stage?.mode === 'enter'
-                    ? { type: 'wave', key: stage.key }
-                    : null
-              }
-              stage={stage}
-              interactive
-              fallback={
-                <Companion state={talking ? expression : 'calm'} size={Math.round(size * 0.8)} />
-              }
-            />
-          </div>
-
-          {view === 'history' ? (
-            <div className="curtain-history">
-              <h2>Conversaciones</h2>
-              {history.isPending && <p className="muted">Cargando…</p>}
-              <ErrorMessage error={history.error} />
-              {history.data?.length === 0 && (
-                <p className="muted">Todavía no has hablado con Skyny.</p>
-              )}
-              <ul>
-                {history.data?.map((c) => (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      aria-current={c.id === conversationId || undefined}
-                      onClick={() => choose(c.id)}
-                    >
-                      <strong>{c.title}</strong>
-                      <span className="muted">
-                        {[c.workItemKey ?? c.projectKey, formatDateTime(c.updatedAt)]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : talking ? (
-            <>
-              <p className="curtain-status" role="status">
-                {chatStatus(expression)}
-              </p>
-              <div className="curtain-thread" aria-live="polite">
-                <ChatMessages
-                  conversationId={activeId}
-                  messages={messages}
-                  actions={actions.data}
-                  pending={pending}
-                  offline={conversation?.state === 'OFFLINE' && !send.isPending}
-                  onNavigate={() => onOpenChange(false)}
-                  onDecided={onDecided}
+          <div className="curtain-body">
+            <aside className="curtain-side">
+              <div className="curtain-skyny">
+                <SkynyLive
+                  state={talking ? expression : 'calm'}
+                  size={size}
+                  message={talking ? CHAT_LED[expression] : undefined}
+                  pulse={talking ? pulse : null}
+                  micro={
+                    pulse?.type === 'gate_passed'
+                      ? { type: 'celebrate', key: pulse.key }
+                      : stage?.mode === 'enter'
+                        ? { type: 'wave', key: stage.key }
+                        : null
+                  }
+                  stage={stage}
+                  interactive
+                  fallback={
+                    <Companion
+                      state={talking ? expression : 'calm'}
+                      size={Math.round(size * 0.8)}
+                    />
+                  }
                 />
-                <div ref={bottom} />
               </div>
-            </>
-          ) : (
-            <div className="curtain-hero">
-              <h2>¿En qué te ayudo?</h2>
-              <p>
-                Te cuento qué pasa, busco en la memoria y lanzo workflows. Lo que cambie algo te lo
-                pregunto antes.
-              </p>
-            </div>
-          )}
-
-          {view === 'chat' && (
-            <>
-              <ErrorMessage error={send.error ?? stop.error ?? thread.error} />
-              <form className="curtain-prompt" onSubmit={onSubmit}>
-                <textarea
-                  ref={input}
-                  rows={1}
-                  value={text}
-                  maxLength={8000}
-                  placeholder="Pregúntale a Skyny"
-                  aria-label="Mensaje para Skyny"
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={onKeyDown}
-                />
-                <span className="curtain-model">{modelName(conversation?.model)}</span>
-                {answering ? (
-                  <button
-                    type="button"
-                    className="curtain-send"
-                    aria-label="Parar"
-                    disabled={stop.isPending}
-                    onClick={() => stop.mutate()}
-                  >
-                    <Icon name="status-paused" size={18} strokeWidth={2.5} />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    className="curtain-send"
-                    aria-label="Enviar"
-                    disabled={!text.trim() || send.isPending}
-                  >
-                    ↑
-                  </button>
-                )}
-              </form>
-              <p className="curtain-meta">
-                {modelName(conversation?.model)} · las conversaciones se guardan en Skynet
-              </p>
-              {!talking && (
-                <ul className="curtain-suggest">
-                  {suggestions(pathname).map((s) => (
-                    <li key={s.text}>
-                      <button type="button" onClick={() => submit(s.text)}>
-                        <i aria-hidden="true">{s.icon}</i>
-                        {s.text}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+              {talking && (
+                <p className="curtain-status" role="status">
+                  {chatStatus(expression)}
+                </p>
               )}
-            </>
-          )}
+              {side && (
+                <ChatIndex
+                  questions={turns.map((t) => t.question?.body ?? 'Skyny')}
+                  current={nav.current}
+                  onGo={nav.go}
+                />
+              )}
+            </aside>
+
+            <div className="curtain-main">
+              {view === 'history' ? (
+                <div className="curtain-history">
+                  <h2>Conversaciones</h2>
+                  {history.isPending && <p className="muted">Cargando…</p>}
+                  <ErrorMessage error={history.error} />
+                  {history.data?.length === 0 && (
+                    <p className="muted">Todavía no has hablado con Skyny.</p>
+                  )}
+                  <ul>
+                    {history.data?.map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          aria-current={c.id === conversationId || undefined}
+                          onClick={() => choose(c.id)}
+                        >
+                          <strong>{c.title}</strong>
+                          <span className="muted">
+                            {[c.workItemKey ?? c.projectKey, formatDateTime(c.updatedAt)]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : talking ? (
+                <div className="curtain-thread" ref={threadBox} aria-live="polite">
+                  <ChatMessages
+                    conversationId={activeId}
+                    messages={messages}
+                    actions={actions.data}
+                    pending={pending}
+                    offline={conversation?.state === 'OFFLINE' && !send.isPending}
+                    model={conversation?.model}
+                    folds={folds}
+                    onNavigate={() => onOpenChange(false)}
+                    onDecided={onDecided}
+                  />
+                  <div ref={bottom} />
+                  {nav.far && (
+                    <button type="button" className="chat-jump" onClick={nav.last}>
+                      ↓ Ir a la última
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="curtain-hero">
+                  <h2>¿En qué te ayudo?</h2>
+                  <p>
+                    Te cuento qué pasa, busco en la memoria y lanzo workflows. Lo que cambie algo te
+                    lo pregunto antes.
+                  </p>
+                </div>
+              )}
+
+              {view === 'chat' && (
+                <>
+                  <ErrorMessage error={send.error ?? stop.error ?? thread.error} />
+                  <form className="curtain-prompt" onSubmit={onSubmit}>
+                    <textarea
+                      ref={input}
+                      rows={1}
+                      value={text}
+                      maxLength={8000}
+                      placeholder="Pregúntale a Skyny"
+                      aria-label="Mensaje para Skyny"
+                      onChange={(e) => setText(e.target.value)}
+                      onKeyDown={onKeyDown}
+                    />
+                    <span className="curtain-model">{modelName(conversation?.model)}</span>
+                    {answering ? (
+                      <button
+                        type="button"
+                        className="curtain-send"
+                        aria-label="Parar"
+                        disabled={stop.isPending}
+                        onClick={() => stop.mutate()}
+                      >
+                        <Icon name="status-paused" size={18} strokeWidth={2.5} />
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        className="curtain-send"
+                        aria-label="Enviar"
+                        disabled={!text.trim() || send.isPending}
+                      >
+                        ↑
+                      </button>
+                    )}
+                  </form>
+                  <p className="curtain-meta">
+                    {modelName(conversation?.model)} · las conversaciones se guardan en Skynet
+                  </p>
+                  {!talking && (
+                    <ul className="curtain-suggest">
+                      {suggestions(pathname).map((s) => (
+                        <li key={s.text}>
+                          <button type="button" onClick={() => submit(s.text)}>
+                            <i aria-hidden="true">{s.icon}</i>
+                            {s.text}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
           <div className="curtain-grip" aria-hidden="true" />
         </Dialog.Content>
       </Dialog.Portal>
