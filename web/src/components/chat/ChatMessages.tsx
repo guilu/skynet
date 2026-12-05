@@ -10,7 +10,16 @@ import { safeLink } from '../run/artifacts'
 import { Button } from '../ui/Button'
 import { Pill } from '../ui/Pill'
 import { ACTION_CONFIRM, ACTION_QUESTION, DANGEROUS, DECIDE_KEY, modelName } from './chatContext'
-import { countLines, firstLine, isLong, splitTurns, statusWordTone } from './chatFormat'
+import { ChatRunCard } from './ChatRunCard'
+import {
+  countLines,
+  linkedRuns,
+  splitLead,
+  firstLine,
+  isLong,
+  splitTurns,
+  statusWordTone,
+} from './chatFormat'
 
 /**
  * Los mensajes de una conversación con Skyny, por intercambios (CV-A): cada pregunta de la persona
@@ -153,10 +162,23 @@ function SkynyAnswer({
   const long = isLong(message.body)
   const [open, setOpen] = useState(false)
   const cut = long && !open
+  const runs = linkedRuns(message.body)
+  const [lead, rest] = splitLead(message.body)
   return (
     <div className="chat-a chat-skyny" data-cut={cut || undefined}>
       <div className="chat-body">
-        <SkynyText text={message.body} onNavigate={onNavigate} />
+        {runs.length > 0 ? (
+          // La ficha va justo después de la primera frase, que es la que responde.
+          <>
+            <SkynyText text={lead} onNavigate={onNavigate} />
+            {runs.map((id) => (
+              <ChatRunCard key={id} runId={id} onNavigate={onNavigate} />
+            ))}
+            {rest && <SkynyText text={rest} onNavigate={onNavigate} />}
+          </>
+        ) : (
+          <SkynyText text={message.body} onNavigate={onNavigate} />
+        )}
         {children}
       </div>
       <div className="chat-foot">

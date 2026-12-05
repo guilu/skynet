@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mockFetch } from '../../test/render'
 import type { ChatMessage } from '../../api'
 import { ChatMessages, type ChatFolds } from './ChatMessages'
 
@@ -44,6 +45,8 @@ function Thread({ messages }: { messages: ChatMessage[] }) {
 }
 
 describe('Los mensajes del chat', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('pliega los intercambios anteriores a su primera línea y los despliega', () => {
     render(
       <Thread
@@ -81,5 +84,44 @@ describe('Los mensajes del chat', () => {
     expect(answer).toHaveAttribute('data-cut')
     fireEvent.click(screen.getByRole('button', { name: 'Ver todo · 20 líneas' }))
     expect(answer).not.toHaveAttribute('data-cut')
+  })
+
+  it('enseña la ficha de la ejecución que enlaza Skyny, con los datos de la API', async () => {
+    const RUN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        mockFetch({
+          [`/api/workflow-runs/${RUN}`]: {
+            id: RUN,
+            workItemKey: 'AKA-4',
+            workItemTitle: 'Revisión de seguridad',
+            status: 'FAILED',
+            createdAt: '2026-12-04T22:35:00Z',
+            startedAt: '2026-12-04T22:35:00Z',
+            finishedAt: '2026-12-04T22:42:00Z',
+            totals: { costUsd: 1.02 },
+            workflow: { key: 'revisar-codigo', version: 3, name: null },
+            stages: [
+              { id: 's1', stageKey: 'revisar', children: [], status: 'FAILED' },
+              { id: 's2', stageKey: 'informe', children: [], status: 'CANCELLED' },
+            ],
+          },
+        }),
+      ),
+    )
+    render(
+      <Thread
+        messages={[
+          message(1, 'USER', 'enséñame la última ejecución'),
+          message(2, 'SKYNY', `La última, [AKA-4](/runs/${RUN}), **falló**.`),
+        ]}
+      />,
+    )
+    const card = await screen.findByRole('link', { name: /AKA-4 · Revisión de seguridad/ })
+    expect(card).toHaveAttribute('href', `/runs/${RUN}`)
+    expect(card).toHaveTextContent('revisar-codigo')
+    expect(card).toHaveTextContent('7 min')
+    expect(card.querySelector('[data-tone="bad"]')).toHaveAttribute('title', 'revisar: failed')
   })
 })
