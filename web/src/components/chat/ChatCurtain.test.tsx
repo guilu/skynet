@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatAction, ChatConversation, ChatMessage, ChatThread } from '../../api'
 import { mockFetch, renderAt } from '../../test/render'
@@ -197,5 +197,43 @@ describe('La cortina del chat con Skyny', () => {
     expect(screen.getByRole('heading', { name: '¿En qué te ayudo?' })).toBeVisible()
     await waitFor(() => expect(localStorage.getItem('skynet.chat.conversation')).toBeNull())
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('en el escritorio ancho pone a Skyny al lado, con el índice de las preguntas', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 1100px'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    localStorage.setItem('skynet.chat.conversation', ID)
+    stub({
+      [`/api/conversations/${ID}`]: {
+        conversation: conversation({ messageCount: 4 }),
+        messages: [
+          message(1, 'USER', '¿Qué hay en marcha?'),
+          message(2, 'SKYNY', 'Nada.\n\nTodo tranquilo.'),
+          message(3, 'USER', '¿Y ayer?'),
+          message(4, 'SKYNY', 'Ayer **falló** AKA-4.'),
+        ],
+      },
+    })
+    renderAt('/', <ChatCurtain open onOpenChange={() => {}} />)
+
+    const index = await screen.findByRole('navigation', { name: 'En esta conversación' })
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-layout', 'side')
+    expect(screen.queryByText('Todo tranquilo.')).toBeNull()
+    fireEvent.click(within(index).getByRole('button', { name: '¿Qué hay en marcha?' }))
+    expect(await screen.findByText('Todo tranquilo.')).toBeVisible()
+    expect(within(index).getByRole('button', { name: '¿Qué hay en marcha?' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+
+    // Alt+↓ marca la siguiente aunque la conversación quepa entera y no haya scroll.
+    fireEvent.keyDown(window, { key: 'ArrowDown', altKey: true })
+    expect(within(index).getByRole('button', { name: '¿Y ayer?' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
   })
 })

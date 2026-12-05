@@ -12673,8 +12673,19 @@
     animation: curtain-up 0.25s ease-in forwards;
   }
 
-  /* El contenido, a un ancho cómodo de leer y centrado. */
-  .curtain > * {
+  /*
+   * El contenido, a un ancho cómodo de leer y centrado. La columna de Skyny y la de la conversación
+   * (CV-A) solo existen en el escritorio ancho: si no, sus hijos van directamente en la cortina.
+   */
+  .curtain-body,
+  .curtain-side,
+  .curtain-main {
+    display: contents;
+  }
+
+  .curtain > *,
+  .curtain-side > *,
+  .curtain-main > * {
     width: min(880px, 100%);
     margin-inline: auto;
     box-sizing: border-box;
@@ -12805,20 +12816,138 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 14px;
+    gap: 22px;
     min-height: 0;
     padding: 8px 28px;
     overflow-y: auto;
   }
 
+  /* Un intercambio: la pregunta lo encabeza y se queda arriba mientras se lee su respuesta. */
+  .chat-turn {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .chat-q {
+    position: sticky;
+    top: -8px;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    padding: 6px 0;
+    background: linear-gradient(var(--surface) 70%, transparent);
+  }
+
   .chat-user {
-    align-self: flex-end;
     max-width: 75%;
     padding: 10px 14px;
+    border: 0;
     border-radius: 18px 18px 4px 18px;
     background: var(--surface-2);
+    color: var(--fg);
+    font: inherit;
+    text-align: left;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  button.chat-user {
+    cursor: pointer;
+  }
+
+  button.chat-user:hover {
+    background: color-mix(in srgb, var(--surface-2) 70%, var(--border));
+  }
+
+  /* La respuesta, con una línea a la izquierda que la separa de la siguiente pregunta. */
+  .chat-a {
+    position: relative;
+    padding-left: 16px;
+    border-left: 3px solid var(--border);
+  }
+
+  .chat-folded {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    padding-block: 2px;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .chat-first {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Una respuesta larga se corta con un degradado hasta «Ver todo». */
+  .chat-skyny[data-cut] .chat-body {
+    max-height: 430px;
+    overflow: hidden;
+    mask-image: linear-gradient(black 75%, transparent);
+  }
+
+  .chat-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-top: 8px;
+  }
+
+  .chat-more,
+  .chat-fold {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .chat-more {
+    color: var(--primary-ink);
+  }
+
+  .chat-fold {
+    margin-left: auto;
+    color: var(--muted);
+  }
+
+  .chat-fold:hover,
+  .chat-more:hover {
+    text-decoration: underline;
+  }
+
+  .chat-meta {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .chat-jump {
+    position: sticky;
+    bottom: 4px;
+    align-self: center;
+    padding: 6px 14px;
+    border: var(--border-w) solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+
+  .chat-jump:hover {
+    color: var(--fg);
   }
 
   .chat-sending {
@@ -12826,15 +12955,199 @@
   }
 
   .chat-skyny {
-    max-width: 92%;
-    line-height: 1.5;
+    line-height: 1.55;
   }
 
+  /* El markdown de Skyny (CV-A): apartados, listas y tablas con aire, párrafos a ancho de lectura. */
   .chat-text.markdown {
     padding: 0;
     border: 0;
     background: none;
+    font-size: 1rem;
     overflow-wrap: anywhere;
+  }
+
+  .chat-text p {
+    max-width: 70ch;
+    margin: 0 0 10px;
+  }
+
+  .chat-text h1,
+  .chat-text h2,
+  .chat-text h3,
+  .chat-text h4 {
+    margin: 18px 0 8px;
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .chat-text ul,
+  .chat-text ol {
+    margin: 0 0 10px;
+    padding-left: 22px;
+    list-style: disc;
+  }
+
+  .chat-text ol {
+    list-style: decimal;
+  }
+
+  .chat-text li + li {
+    margin-top: 6px;
+  }
+
+  .chat-text li::marker {
+    color: var(--idle);
+  }
+
+  .chat-text li > p {
+    margin: 0;
+  }
+
+  .chat-text strong {
+    font-weight: 600;
+  }
+
+  .chat-text code {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    font-size: 0.85em;
+  }
+
+  .chat-text pre code {
+    padding: 0;
+    background: none;
+  }
+
+  .chat-text table {
+    width: 100%;
+    margin: 4px 0 12px;
+    font-size: 0.92rem;
+    border-collapse: collapse;
+  }
+
+  .chat-text th,
+  .chat-text td {
+    padding: 7px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+
+  .chat-text th {
+    border-bottom: var(--border-w) solid var(--border);
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .chat-text blockquote {
+    margin: 0 0 10px;
+    padding-left: 12px;
+    border-left: 3px solid var(--border);
+    color: var(--muted);
+  }
+
+  .chat-text a {
+    color: var(--primary-ink);
+  }
+
+  .chat-status {
+    vertical-align: 1px;
+  }
+
+  /* Escritorio ancho con conversación (CV-A): Skyny y el índice a la izquierda. */
+  .curtain[data-layout='side'] .curtain-body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 340px minmax(0, 1fr);
+    width: 100%;
+    min-height: 0;
+  }
+
+  .curtain[data-layout='side'] .curtain-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 0;
+    padding: 8px 16px 16px 20px;
+    border-right: var(--border-w) solid var(--border);
+  }
+
+  .curtain[data-layout='side'] .curtain-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .curtain[data-layout='side'] .curtain-skyny {
+    margin: 0 auto;
+  }
+
+  .curtain[data-layout='side'] .curtain-status {
+    margin-bottom: 18px;
+  }
+
+  .chat-index {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    min-height: 0;
+  }
+
+  .chat-index h3 {
+    margin: 0 0 8px 4px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .chat-index ol {
+    display: grid;
+    gap: 2px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .chat-index button {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    overflow: hidden;
+    border: 0;
+    border-left: 3px solid transparent;
+    border-radius: 0 var(--r-sm) var(--r-sm) 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .chat-index button:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+
+  .chat-index button[aria-current] {
+    border-left-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+  }
+
+  .chat-index-keys {
+    margin: 10px 0 0 4px;
+    color: var(--muted);
+    font-size: 0.78rem;
   }
 
   .chat-text.markdown > :first-child {
@@ -12942,7 +13255,7 @@
     font-size: 0.85rem;
   }
 
-  .curtain > .error {
+  .curtain-main > .error {
     width: min(832px, calc(100% - 48px));
     margin: 8px auto 0;
   }
