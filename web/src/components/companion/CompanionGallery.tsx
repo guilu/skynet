@@ -92,7 +92,11 @@ export function CompanionGallery() {
             checked={prefs.floating}
             onChange={(e) => setCompanionPrefs({ floating: e.target.checked })}
           />
-          Skyny flotando por encima de la web (botón izquierdo para girarlo, derecho para moverlo)
+          <span>
+            Skyny flotando por encima de la web (botón izquierdo para girarlo, derecho para moverlo;{' '}
+            <kbd className="kbd">S</kbd> lo esconde o lo trae, <kbd className="kbd">.</kbd> le hace
+            decir por dónde va y <kbd className="kbd">/</kbd> o doble clic abren sus comandos)
+          </span>
         </label>
         <label>
           <input

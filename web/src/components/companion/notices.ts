@@ -2,8 +2,9 @@ import type { Run, StoredEvent } from '../../api'
 import { elapsed, formatCost, formatDuration, providerName } from '../../format'
 import type { CompanionState } from './state'
 import type { IconName } from '../icons/registry'
+import { headlineShare } from '../usage/quotaFormat'
 
-/** Los tipos que escucha el companion global: estados, aprobaciones y límites (plan, §7). */
+/** Los tipos que escucha el companion global: estados, aprobaciones, límites y herramientas. */
 export const COMPANION_EVENT_TYPES = [
   'workflow.*',
   'run.resumed',
@@ -17,6 +18,9 @@ export const COMPANION_EVENT_TYPES = [
   'approval.*',
   'lesson.proposed',
   'run.escaped',
+  // Lo que hace el agente (leer, buscar, probar…) y lo que guarda en la memoria: la cara de Skyny.
+  'agent.tool.started',
+  'memory.created',
 ]
 
 export type NoticeKind =
@@ -37,6 +41,8 @@ export interface Notice {
   action: string
   at: number
   read: boolean
+  /** Lo que ha gastado una ejecución que termina bien: «0,42 US$ · 14 % de 5 h». */
+  spent?: string
 }
 
 export const NOTICE_FACE: Record<NoticeKind, CompanionState> = {
@@ -154,6 +160,11 @@ export function noticeFor(
       if (p.status === 'SUCCEEDED') {
         const ms = run ? elapsed(run.startedAt, run.finishedAt, now) : null
         const cost = run?.totals.costUsd
+        const quota = run ? headlineShare(run.totals.quota) : null
+        const spent = [
+          cost != null && formatCost(cost),
+          quota && `${quota.value} ${quota.suffix}`,
+        ].filter(Boolean)
         return {
           ...base,
           kind: 'success',
@@ -161,6 +172,7 @@ export function noticeFor(
           body: [runKey, ms != null && formatDuration(ms), cost != null && formatCost(cost)]
             .filter(Boolean)
             .join(' · '),
+          ...(spent.length > 0 && { spent: spent.join(' · ') }),
         }
       }
       if (p.status === 'FAILED') {

@@ -7,6 +7,7 @@ import { useTheme } from '../theme'
 import { CompanionMenu } from './companion/CompanionMenu'
 import { CompanionProvider } from './companion/CompanionProvider'
 import { useCurtainSequence } from './chat/curtainSequence'
+import { onAskSkyny } from './chat/ask'
 import { FloatingSkyny } from './companion/FloatingSkyny'
 import { can3D } from './companion/look'
 import { preloadSkyny3D } from './companion/load3d'
@@ -102,6 +103,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [toggleCurtain])
+  // Los comandos del Skyny flotante: lo que no entiende se lo pregunta al chat.
+  const requestCurtain = curtain.request
+  useEffect(
+    () =>
+      onAskSkyny(() => {
+        setChatLoaded(true)
+        requestCurtain(true)
+      }),
+    [requestCurtain],
+  )
 
   const toggleCollapsed = () => {
     setCollapsed((c) => {

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { api, WORK_ITEM_TYPES, type Project, type WorkItem, type WorkItemType } from '../../api'
 import { ErrorMessage } from '../ErrorMessage'
 import { Button } from '../ui/Button'
+import { REACT } from '../companion/reactions'
 
 /**
  * Crear un trabajo: lo que quieres conseguir. Desde un proyecto, en ese proyecto; desde Inicio
@@ -34,6 +35,7 @@ export function NewWorkItemForm({
   })
   const active = (repos.data ?? []).filter((r) => r.archivedAt == null)
   const create = useMutation({
+    meta: { skyny: REACT.workItemCreated },
     mutationFn: () =>
       api.createWorkItem(projectId, {
         title,

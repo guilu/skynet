@@ -158,7 +158,7 @@ Bajo la cabecera del Dashboard va la tarjeta de saludo (`CompanionHello`): «Hol
 
 ### Ejecución, tabla y grafo
 
-- **Banda «Qué pasa ahora»** (`RunBand`), bajo el progreso de la ejecución: la mascota de 56 px y quién trabaja y en qué («Claude Code está usando Read», «La fase «Plan» espera tu decisión», «Ha fallado la fase «tests»»), con fase, duración y coste debajo. Se queda quieta cuando la ejecución termina.
+- La página de la ejecución ya no lleva la banda «Qué pasa ahora» (2026-12): el resultado está arriba, en la cabecera, y lo que pasa lo cuenta el Skyny flotante.
 - **Tabla de ejecuciones:** la columna Estado lleva la cara de 30 px de cada ejecución junto a la pastilla.
 - **Grafo:** las fases y los agentes llevan la cara (22 y 18 px) en lugar del icono de estado.
 

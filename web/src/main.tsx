@@ -10,11 +10,14 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import '@fontsource/jetbrains-mono/latin-700.css'
 import App from './App.tsx'
 import { applyCachedPalette } from './appearance'
+import { skynyMutationCache } from './components/companion/reactions'
 import './index.css'
 
 applyCachedPalette()
 
 const queryClient = new QueryClient({
+  // Skyny reacciona a lo que haces (las mutaciones con `meta.skyny`).
+  mutationCache: skynyMutationCache(),
   defaultOptions: { queries: { refetchOnWindowFocus: false } },
 })
 

@@ -8,6 +8,7 @@ import { EmptyState } from '../list/DataTable'
 import { LongText } from '../run/LongText'
 import { Button } from '../ui/Button'
 import { CardsSkeleton } from '../ui/Skeleton'
+import { REACT } from '../companion/reactions'
 
 const STATUS_TEXT: Record<Exclude<MemoryProposal['status'], 'PENDING'>, string> = {
   ACCEPTED: 'Aceptada',
@@ -147,6 +148,7 @@ function ProposalCard({
 }) {
   const queryClient = useQueryClient()
   const decide = useMutation({
+    meta: { skyny: (d) => (d === 'accept' ? REACT.memoryAccepted : REACT.memoryRejected) },
     mutationFn: (decision: 'accept' | 'reject') => api.decideProposal(p.id, decision),
     onSuccess: () =>
       Promise.all([

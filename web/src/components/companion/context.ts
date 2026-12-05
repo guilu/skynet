@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
-import type { Run } from '../../api'
+import type { QuotaWarning, Run } from '../../api'
 import type { StreamState } from '../../useEventStream'
 import type { Gesture } from './gesture'
 import type { Notice, Toast } from './notices'
 import type { CompanionState } from './state'
+import type { ToolActivity } from './toolState'
 
 export interface CompanionContextValue {
   expression: CompanionState
@@ -23,6 +24,10 @@ export interface CompanionContextValue {
   gesture: Gesture | null
   /** Alguna cuota de un CLI va justa: la mascota suda. */
   quotaTight: boolean
+  /** Las cuotas que van justas (las mismas que avisan en el Dashboard y en Uso). */
+  quotaWarnings?: QuotaWarning[]
+  /** La última herramienta de un agente en marcha: decide la cara de Skyny un rato. */
+  toolActivity?: ToolActivity | null
 }
 
 export const CompanionContext = createContext<CompanionContextValue | null>(null)

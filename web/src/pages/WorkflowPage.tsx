@@ -16,6 +16,7 @@ import { ProblemList } from '../components/workflow/ProblemList'
 import { VersionPill } from '../components/workflow/status'
 import { formatDateTime } from '../format'
 import { ADHOC } from '../components/workflow/WorkflowCard'
+import { REACT } from '../components/companion/reactions'
 
 /**
  * Un workflow: sus versiones y, de la elegida (`?version=`; por defecto el borrador o la última
@@ -199,6 +200,7 @@ function VersionPanel({
     onChanged()
   }
   const save = useMutation({
+    meta: { skyny: REACT.workflowSaved },
     mutationFn: () => api.saveWorkflowVersion(id, text ?? '', saved!.revision),
     onSuccess: store,
   })
@@ -211,6 +213,7 @@ function VersionPanel({
     },
   })
   const discard = useMutation({
+    meta: { skyny: REACT.workflowDiscarded },
     mutationFn: () => api.discardWorkflowVersion(id),
     onSuccess: () => {
       setDiscarding(false)

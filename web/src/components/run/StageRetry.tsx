@@ -5,6 +5,7 @@ import { ErrorMessage } from '../ErrorMessage'
 import { Button } from '../ui/Button'
 import { joinNames, retryScope } from './stageNotes'
 import { Icon } from '../icons/Icon'
+import { REACT } from '../companion/reactions'
 
 /**
  * «Reintentar fase» en una ejecución fallida o cancelada (W6-C). Antes de confirmar dice el alcance:
@@ -14,6 +15,7 @@ export function StageRetry({ stage, run }: { stage: StageRun; run: Run }) {
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const retry = useMutation({
+    meta: { skyny: REACT.retried },
     mutationFn: () => api.retryStage(run.id, stage.stageKey),
     onSuccess: (updated) => {
       setConfirming(false)

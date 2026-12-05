@@ -12,17 +12,21 @@ import {
   BADGE_SCALE,
   extrudeShape,
 } from './accessories'
-import { drawLedScreen, drawEyesScreen, ledWidth } from './screen'
+import { drawLedScreen, drawEyesScreen, drawMeterScreen, ledWidth, METER_DOT_COUNT } from './screen'
 
 /** Cuánto se acerca la cámara al cristal del scouter cuando tiene texto. */
 const SCOUTER_ZOOM = 2.6
 
 /** Letreros deslizantes: velocidad (px por segundo, en un visor de 512) y tamaño de letra. */
 const SCROLL_SPEED = 460
+/** El progreso en el visor: tanto rato los ojos y tanto la matriz de puntos. */
+const METER_EYES_MS = 5_000
+const METER_SHOW_MS = 4_500
+/** Lo mínimo que se enciende con una ejecución en marcha (la fila de abajo). */
+const METER_MIN = 0.04
 const SCROLL_SCALE = 1.1
 import { skynySound } from './sound'
 import { createExtras, type BackKind, type FaceKind, type HatKind } from './extras'
-import { ProgressTube } from './tube'
 import type { SkynyState } from './states'
 import type { SkynyColors } from './tokens'
 
@@ -182,14 +186,8 @@ export class SkynyScene {
 
     this.model.root.add(this.accessory, this.pulseGroup)
     this.scene.add(this.model.root, this.model.floor, this.shockRings)
-    // El tubo de progreso de la ejecución que sigue (Skyny flotante): vacío y escondido hasta que hay una.
-    this.tube = new ProgressTube({
-      liquid: colors.glow,
-      ring: colors.glow,
-      collar: colors.node,
-      dark: colors.dark,
-    })
-    this.scene.add(this.tube.group)
+    // El progreso de la ejecución que sigue (Skyny flotante), en el visor; null sin ninguna.
+    this.meter = null
 
     // Luz frontal reactiva acoplada al visor (Visor Subsurface Light)
     this.visorLight = new THREE.PointLight(0x49c2ff, 0, 2.2)
@@ -500,12 +498,6 @@ export class SkynyScene {
 
   setColors(colors: SkynyColors) {
     this.colors = colors
-    this.tube?.setColors({
-      liquid: colors.glow,
-      ring: colors.glow,
-      collar: colors.node,
-      dark: colors.dark,
-    })
     const floorMat = this.model.floor.material
     if (floorMat.map) floorMat.map.dispose()
 
@@ -663,9 +655,15 @@ export class SkynyScene {
     this.progress = done === null ? null : [done, total]
     this.drawnKey = ''
   }
-  /** El tubo de progreso: lo lleno que está (0 a 1) y en cuántas fases se parte; null lo esconde. */
+  /**
+   * El progreso en el visor: lo que lleva (0 a 1) y en cuántas fases se parte; null lo quita. Se
+   * alterna con los ojos: un rato los ojos y otro la matriz de puntos subiendo.
+   */
   setTube(value: number | null, steps = 0) {
-    this.tube.set(value, steps)
+    if (value === null) this.meter = null
+    else if (this.meter) Object.assign(this.meter, { value, steps })
+    else this.meter = { value, steps, since: performance.now() }
+    this.drawnKey = ''
   }
   setCompact(v: boolean) {
     this.compact = v
@@ -3567,7 +3565,6 @@ export class SkynyScene {
       squashY * stageScale,
       (1 / Math.sqrt(squashY)) * stageScale,
     )
-    this.tube.update(now, animate, root.position.x, stageScale)
     // Ya se fue: ni el puntito en el horizonte.
     // Fuera de escena, o esperando a entrar (`enter({ delay })`), no se ve.
     const waiting = this.stageTransition?.mode === 'enter' && now < this.stageTransition.at
@@ -3806,6 +3803,36 @@ export class SkynyScene {
         this.faceTexture.needsUpdate = true
       }
       return
+    }
+
+    // El progreso se alterna con los ojos: METER_EYES_MS los ojos y METER_SHOW_MS la matriz.
+    if (this.meter) {
+      const t = (now - this.meter.since) % (METER_EYES_MS + METER_SHOW_MS)
+      if (t >= METER_EYES_MS) {
+        const shown = t - METER_EYES_MS
+        // Sube desde abajo al aparecer y, al final, se apaga antes de volver a los ojos.
+        const rise = animate ? smoothstep(Math.min(1, shown / 900)) : 1
+        const steps = this.meter.steps
+        const value = this.meter.value
+        // Siempre algo encendido (la primera fila) para que se vea que es el progreso.
+        const lit = Math.round(Math.max(METER_MIN, value) * rise * METER_DOT_COUNT)
+        // Hasta dónde llega la fase en curso: por ahí sube la ola.
+        const goal = value >= 1 ? 1 : steps > 0 ? Math.ceil((value + 1e-6) * steps) / steps : 1
+        const ahead = Math.round(goal * rise * METER_DOT_COUNT)
+        const wave = animate && ahead > lit ? lit + ((now / 90) % (ahead - lit + 4)) : -1
+        const blink = animate ? Math.round((0.5 + 0.5 * Math.sin(now / 160)) * 4) / 4 : 1
+        const marks =
+          steps > 1 && steps <= 12
+            ? Array.from({ length: steps - 1 }, (_, i) => (i + 1) / steps)
+            : []
+        const key = `meter:${lit}:${ahead}:${Math.round(wave)}:${blink}:${steps}`
+        if (key !== this.drawnKey) {
+          this.drawnKey = key
+          drawMeterScreen(this.faceCtx, lit, { blink, marks, ahead, wave })
+          this.faceTexture.needsUpdate = true
+        }
+        return
+      }
     }
 
     const cfg = STATE_CONFIG[this.state]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import runPage from '../../../../fixtures/contracts/run-page.json'
 import type { Run, StageRun } from '../../api'
-import { bandText, groupExpression, peekText } from './peek'
+import { groupExpression, peekText } from './peek'
 
 const NOW = Date.parse('2026-10-05T10:00:00Z')
 const running = runPage.items[0] as unknown as Run
@@ -39,33 +39,5 @@ describe('Cara de un grupo de ejecuciones', () => {
     const waiting = withStage({ status: 'WAITING_FOR_APPROVAL', agents: [] })
     expect(groupExpression([running], NOW)).toBe('running')
     expect(groupExpression([running, waiting], NOW)).toBe('waiting')
-  })
-})
-
-describe('Banda de la ejecución', () => {
-  it('dice quién trabaja y con qué herramienta', () => {
-    const { title, sub } = bandText(running, running.stages, NOW)
-    expect(title).toBe('Claude Code está usando Read')
-    expect(sub).toMatch(/^Fase 1 de 1 · /)
-  })
-
-  it('una fase que espera tu decisión manda sobre el agente', () => {
-    const r = withStage({ name: 'Plan', status: 'WAITING_FOR_APPROVAL' })
-    expect(bandText(r, r.stages, NOW).title).toBe('La fase «Plan» espera tu decisión')
-  })
-
-  it('cuenta el final de la ejecución', () => {
-    const failed = run({
-      status: 'FAILED',
-      stages: [{ ...running.stages[0], status: 'FAILED' }],
-    })
-    expect(bandText(failed, failed.stages, NOW).title).toBe('Ha fallado la fase «agent»')
-    const done = run({ status: 'SUCCEEDED' })
-    expect(bandText(done, done.stages, NOW).title).toBe('Ejecución completada')
-  })
-
-  it('añade el coste si lo hay', () => {
-    const r = run({ totals: { ...running.totals, costUsd: 0.5 } })
-    expect(bandText(r, r.stages, NOW).sub).toContain('US$')
   })
 })

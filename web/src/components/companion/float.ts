@@ -70,3 +70,45 @@ export function orbitAfter(
     pitch: Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch)),
   }
 }
+
+/** Lo que se queda Skyny junto a la campana cuando vuela a avisar, antes de volver. */
+export const FLY_MS = 2_600
+/** Lo pequeño que se hace mientras vuela a la campana (para no tapar la barra). */
+export const FLY_SCALE = 0.6
+
+/**
+ * Cuánto tiene que moverse Skyny (su caja, `me`) para quedarse justo debajo de `target` (la
+ * campana), sin salirse de la pantalla de ancho `viewWidth`.
+ */
+export function flyOffset(
+  me: { left: number; top: number; width: number; height: number },
+  target: { left: number; bottom: number; width: number },
+  viewWidth: number,
+): { dx: number; dy: number } {
+  const half = (me.width * FLY_SCALE) / 2
+  const x = Math.min(viewWidth - half, Math.max(half, target.left + target.width / 2))
+  const y = target.bottom + (me.height * FLY_SCALE) / 2
+  return { dx: x - (me.left + me.width / 2), dy: y - (me.top + me.height / 2) }
+}
+
+/**
+ * Los atajos de Skyny flotante: «S» lo esconde o lo trae, «.» le hace decir por dónde va y «/»
+ * abre sus comandos. Solo
+ * sin teclas modificadoras y si no estás escribiendo (en un campo, un editor o un menú).
+ */
+export function skynyKey(
+  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'repeat' | 'target'>,
+): 'toggle' | 'tell' | 'commands' | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null
+  const el = e.target instanceof Element ? e.target : null
+  if (
+    el?.closest(
+      'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="menu"], [role="dialog"], .monaco-editor',
+    )
+  )
+    return null
+  if (e.key === 's' || e.key === 'S') return 'toggle'
+  if (e.key === '.') return 'tell'
+  if (e.key === '/') return 'commands'
+  return null
+}

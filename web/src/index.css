@@ -9462,6 +9462,33 @@
     place-items: center;
     pointer-events: none;
     user-select: none;
+    /* Vuela a la campana y vuelve (data-flying) con un poco de rebote. */
+    transition: transform 0.75s cubic-bezier(0.34, 1.25, 0.5, 1);
+  }
+
+  /* La campana se menea mientras Skyny la señala. */
+  .bell-btn[data-skyny] {
+    animation: bell-ring 0.5s ease-in-out 3;
+  }
+
+  @keyframes bell-ring {
+    25% {
+      rotate: -14deg;
+    }
+
+    75% {
+      rotate: 14deg;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .floating-skyny {
+      transition: none;
+    }
+
+    .bell-btn[data-skyny] {
+      animation: none;
+    }
   }
 
   .floating-skyny-hit {
@@ -9512,6 +9539,375 @@
     color: var(--primary-ink);
     background: var(--primary-soft);
     font-weight: 600;
+  }
+
+  /*
+   * Mini Skyny: las otras ejecuciones en marcha, en un arco alrededor del flotante del lado que
+   * mira al centro de la pantalla. El arco se mece despacio y cada mini Skyny gira al revés para
+   * seguir derecho; tocarlo abre su ejecución.
+   */
+  .skyny-orbit {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    animation: skyny-orbit-sway 9s ease-in-out infinite;
+  }
+
+  .skyny-mini {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin: -28px 0 0 -28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    pointer-events: auto;
+    transform: rotate(var(--angle)) translateX(var(--orbit-r, 128px))
+      rotate(calc(-1 * var(--angle)));
+  }
+
+  .skyny-mini-body {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    animation:
+      skyny-orbit-sway-back 9s ease-in-out infinite,
+      skyny-mini-bob 2.4s ease-in-out infinite;
+    animation-delay: 0s, calc(var(--i) * -0.4s);
+  }
+
+  .skyny-mini:hover .skyny-mini-body,
+  .skyny-mini:focus-visible .skyny-mini-body {
+    scale: 1.15;
+  }
+
+  .skyny-mini-more .skyny-mini-body {
+    border: var(--border-w) solid var(--border);
+    border-radius: 50%;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--surface);
+  }
+
+  /* Al terminar: la que falla cae y se apaga; la que sale bien salta y se va hacia arriba. */
+  .skyny-mini[data-leaving] {
+    pointer-events: none;
+  }
+
+  .skyny-mini[data-leaving='error'] .skyny-mini-body {
+    animation: skyny-mini-fall 2.4s ease-in forwards;
+  }
+
+  .skyny-mini[data-leaving='success'] .skyny-mini-body {
+    animation: skyny-mini-away 2.4s ease-out forwards;
+  }
+
+  .skyny-mini[data-leaving='cancelled'] .skyny-mini-body {
+    animation: skyny-mini-fade 2.4s ease-out forwards;
+  }
+
+  @keyframes skyny-orbit-sway {
+    0%,
+    100% {
+      rotate: -10deg;
+    }
+
+    50% {
+      rotate: 10deg;
+    }
+  }
+
+  @keyframes skyny-orbit-sway-back {
+    0%,
+    100% {
+      rotate: 10deg;
+    }
+
+    50% {
+      rotate: -10deg;
+    }
+  }
+
+  @keyframes skyny-mini-bob {
+    50% {
+      translate: 0 -4px;
+    }
+  }
+
+  @keyframes skyny-mini-fall {
+    0%,
+    25% {
+      translate: 0 0;
+      rotate: 0deg;
+      opacity: 1;
+    }
+
+    100% {
+      translate: 0 160px;
+      rotate: 140deg;
+      opacity: 0;
+    }
+  }
+
+  @keyframes skyny-mini-away {
+    0% {
+      translate: 0 0;
+      opacity: 1;
+    }
+
+    25% {
+      translate: 0 -14px;
+    }
+
+    35% {
+      translate: 0 0;
+    }
+
+    100% {
+      translate: 0 -180px;
+      opacity: 0;
+    }
+  }
+
+  @keyframes skyny-mini-fade {
+    to {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .skyny-orbit {
+      --orbit-r: 96px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skyny-orbit,
+    .skyny-mini-body,
+    .skyny-mini[data-leaving] .skyny-mini-body {
+      animation: none;
+    }
+  }
+
+  /* Comandos de Skyny: una línea para escribirle órdenes, junto al flotante, con sugerencias. */
+  .skyny-commands {
+    position: absolute;
+    top: calc(100% - 16px);
+    left: 0;
+    z-index: 3;
+    display: grid;
+    gap: 8px;
+    width: 340px;
+    max-width: calc(100vw - 32px);
+    padding: 12px;
+    border: var(--border-w) solid var(--border);
+    border-radius: 14px;
+    color: var(--fg);
+    font-size: 13px;
+    background: var(--surface);
+    pointer-events: auto;
+    animation: skyny-approval-in 0.2s ease-out;
+  }
+
+  .skyny-commands[data-side='right'] {
+    right: 0;
+    left: auto;
+  }
+
+  .skyny-commands[data-above] {
+    top: auto;
+    bottom: calc(100% - 28px);
+  }
+
+  .skyny-commands-line {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 10px;
+    border: var(--border-w) solid var(--primary);
+    border-radius: 10px;
+  }
+
+  .skyny-commands-line > span {
+    color: var(--primary);
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+
+  .skyny-commands-line input,
+  .skyny-commands-line input:focus,
+  .skyny-commands-line input:focus-visible {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    background: none;
+    outline: none;
+  }
+
+  .skyny-commands ul {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .skyny-commands li {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .skyny-commands li[aria-selected='true'] {
+    background: var(--primary-soft);
+  }
+
+  .skyny-commands-text {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .skyny-commands-hint {
+    flex-shrink: 0;
+    max-width: 60%;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .skyny-commands p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  /* Aprobar desde Skyny: panel junto al flotante con lo que se pide, su riesgo y los botones. */
+  .skyny-approval {
+    position: absolute;
+    top: calc(100% - 16px);
+    left: 0;
+    z-index: 3;
+    display: grid;
+    gap: 8px;
+    width: 280px;
+    max-width: calc(100vw - 32px);
+    padding: 12px 14px;
+    border: var(--border-w) solid var(--border);
+    border-radius: 14px;
+    color: var(--fg);
+    font-size: 13px;
+    background: var(--surface);
+    pointer-events: auto;
+    animation: skyny-approval-in 0.2s ease-out;
+  }
+
+  .skyny-approval[data-side='right'] {
+    right: 0;
+    left: auto;
+  }
+
+  .skyny-approval[data-above] {
+    top: auto;
+    bottom: calc(100% - 28px);
+  }
+
+  .skyny-approval header {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .skyny-approval strong {
+    font-weight: 600;
+  }
+
+  .skyny-approval-close,
+  .skyny-approval-next {
+    display: inline-grid;
+    place-items: center;
+    padding: 2px;
+    border: 0;
+    border-radius: 6px;
+    color: var(--muted);
+    background: none;
+    cursor: pointer;
+  }
+
+  .skyny-approval p {
+    margin: 0;
+  }
+
+  .skyny-approval-action {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--muted);
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+  }
+
+  .skyny-approval-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .skyny-approval-meta span {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+  }
+
+  .skyny-approval-meta [data-risk='HIGH'] {
+    color: var(--bad);
+  }
+
+  .skyny-approval-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .skyny-approval-hint,
+  .skyny-approval-error {
+    color: var(--bad);
+    font-size: 12px;
+  }
+
+  @keyframes skyny-approval-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skyny-approval {
+      animation: none;
+    }
   }
 
   .floating-skyny[data-away] .floating-skyny-hit {
@@ -9884,44 +10280,6 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-top: var(--space-4);
-  }
-
-  .run-band {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-block: var(--space-3);
-    padding-block: 10px;
-    background: var(--primary-soft);
-    border-color: color-mix(in oklab, var(--primary) 30%, var(--border));
-  }
-
-  .run-band[data-state='success'] {
-    background: var(--ok-soft);
-  }
-
-  .run-band[data-state='error'] {
-    background: var(--bad-soft);
-  }
-
-  .run-band:is([data-state='waiting'], [data-state='paused']) {
-    background: var(--warn-soft);
-  }
-
-  .run-band:is([data-state='cancelled'], [data-state='offline']) {
-    background: var(--idle-soft);
-  }
-
-  .run-band-text {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .run-band-text strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .status-face {

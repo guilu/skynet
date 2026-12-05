@@ -11,6 +11,7 @@ import { Button } from '../components/ui/Button'
 import { Sheet } from '../components/ui/Sheet'
 import { ProjectRow } from '../components/work/ProjectRow'
 import { CardsSkeleton } from '../components/ui/Skeleton'
+import { REACT } from '../components/companion/reactions'
 
 const matches = (p: Project, text: string) =>
   `${p.key} ${p.name} ${p.description ?? ''}`.toLowerCase().includes(text.toLowerCase())
@@ -41,6 +42,7 @@ export function ProjectsPage() {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const create = useMutation({
+    meta: { skyny: REACT.projectCreated },
     mutationFn: api.createProject,
     onSuccess: () => {
       setKey('')

@@ -57,6 +57,9 @@ export const LED_GLYPHS: Record<string, string> = {
   '¿': 'M22 0 H22.01 M22 18 C22 30 0 32 0 46 C0 66 38 66 42 48',
   '(': 'M22 0 C4 18 4 42 22 60',
   ')': 'M2 0 C20 18 20 42 2 60',
+  // Para la cuota y el coste: «92 %», «0,42 US$».
+  '%': 'M9 2 C17 2 17 18 9 18 C1 18 1 2 9 2 Z M44 0 L4 60 M39 42 C47 42 47 58 39 58 C31 58 31 42 39 42 Z',
+  $: 'M44 10 C30 -2 4 2 6 18 C8 32 42 26 42 44 C42 60 14 62 2 50 M24 -8 V68',
 }
 
 /** Vocales con tilde: la letra y un trazo encima. */
@@ -520,3 +523,83 @@ export function renderEyesBase(ctx, eyeType, colors, offset, overrideColor, sacc
 // =========================================================================
 // 5. MOTOR PRINCIPAL DE SKYNY 3D (SkynyController)
 // =========================================================================
+
+/** Los puntos de la matriz del visor: dentro del círculo, de abajo arriba y de izquierda a derecha. */
+const METER_PITCH = 40
+const METER_DOTS: [number, number][] = (() => {
+  const dots: [number, number][] = []
+  for (let row = -6; row <= 6; row++)
+    for (let col = -6; col <= 6; col++) {
+      const x = 256 + col * METER_PITCH
+      const y = 256 + row * METER_PITCH
+      if (Math.hypot(x - 256, y - 256) <= 206) dots.push([x, y])
+    }
+  return dots.sort((a, b) => b[1] - a[1] || a[0] - b[0])
+})()
+export const METER_DOT_COUNT = METER_DOTS.length
+
+/**
+ * El progreso en el visor: una matriz de puntos que se va encendiendo de abajo arriba. `lit` son
+ * los puntos encendidos; los de la fila a medias parpadean un poco (`blink`, 0 a 1) para que se
+ * vea que sigue subiendo. `marks` (de 0 a 1) pinta una rayita a la altura de cada fase. Hasta
+ * `ahead` (el final de la fase en curso) los puntos van tenues y por ellos sube una ola (`wave`, el
+ * punto por donde va), para que se vea que se está llenando aunque avance despacio.
+ */
+export function drawMeterScreen(
+  ctx,
+  lit,
+  { blink = 0, marks = [], color = '#00d2ff', ahead = lit, wave = -1 } = {},
+) {
+  ctx.save()
+  ctx.clearRect(0, 0, 512, 512)
+  ctx.beginPath()
+  ctx.arc(256, 256, 252, 0, Math.PI * 2)
+  ctx.clip()
+  ctx.fillStyle = '#030812'
+  ctx.fillRect(0, 0, 512, 512)
+  const edgeRow = lit > 0 && lit < METER_DOTS.length ? METER_DOTS[lit - 1][1] : null
+  METER_DOTS.forEach(([x, y], i) => {
+    const on = i < lit
+    ctx.beginPath()
+    ctx.arc(x, y, 14, 0, Math.PI * 2)
+    if (on) {
+      ctx.shadowColor = color
+      ctx.shadowBlur = 22
+      ctx.globalAlpha = y === edgeRow ? 0.55 + 0.45 * blink : 1
+      ctx.fillStyle = color
+      ctx.fill()
+      ctx.shadowBlur = 0
+      ctx.globalAlpha = 1
+      ctx.beginPath()
+      ctx.arc(x, y, 6, 0, Math.PI * 2)
+      ctx.fillStyle = '#f0fdf4'
+      ctx.fill()
+    } else if (i < ahead) {
+      // Lo que falta de la fase en curso: tenue, con una ola que sube de punto en punto.
+      const near = wave >= 0 ? Math.max(0, 1 - Math.abs(i - wave) / 3) : 0
+      ctx.shadowColor = color
+      ctx.shadowBlur = near * 18
+      ctx.globalAlpha = 0.35 + 0.55 * near
+      ctx.fillStyle = color
+      ctx.fill()
+      ctx.globalAlpha = 1
+      ctx.shadowBlur = 0
+    } else {
+      ctx.shadowBlur = 0
+      ctx.fillStyle = '#0d2233'
+      ctx.fill()
+    }
+  })
+  // Las fases: una rayita a cada lado, a la altura de su frontera.
+  ctx.shadowBlur = 0
+  ctx.fillStyle = 'rgba(240,253,244,0.35)'
+  const top = METER_DOTS[METER_DOTS.length - 1][1] - METER_PITCH / 2
+  const bottom = METER_DOTS[0][1] + METER_PITCH / 2
+  for (const m of marks) {
+    const y = bottom - (bottom - top) * m
+    const half = Math.sqrt(Math.max(0, 230 ** 2 - (y - 256) ** 2))
+    ctx.fillRect(256 - half - 2, y - 1.5, 14, 3)
+    ctx.fillRect(256 + half - 12, y - 1.5, 14, 3)
+  }
+  ctx.restore()
+}

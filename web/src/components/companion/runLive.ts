@@ -1,12 +1,16 @@
-// Lo que cuenta Skyny en vivo en la banda de una ejecución (SV-B): el contador de fases, el
-// letrero de un reintento y el estado 3D rico según lo que está haciendo la fase activa.
+// El estado 3D rico de Skyny según lo que está haciendo la fase activa de una ejecución (lo usa
+// el Skyny flotante para seguir los workflows).
 import type { Run, StageRun } from '../../api'
 import type { CompanionState } from './state'
 import type { SkynyState } from './three/states'
-import { retryMessage } from './three/transitions'
 
 type LiveStage = Pick<StageRun, 'id' | 'attempt' | 'retry'> &
-  Partial<Pick<StageRun, 'stageKey' | 'name' | 'type' | 'command' | 'agents' | 'approval'>>
+  Partial<
+    Pick<
+      StageRun,
+      'stageKey' | 'name' | 'type' | 'command' | 'agents' | 'approval' | 'status' | 'startedAt'
+    >
+  >
 
 /** Elige un estado 3D expresivo según la fase activa, manteniendo `base` como respaldo. */
 export function richRunState(
@@ -15,7 +19,10 @@ export function richRunState(
   stages: LiveStage[],
 ): SkynyState {
   if (run.status !== 'RUNNING' && base !== 'waiting') return base
-  const stage = stages.find((s) => s.id === run.currentStageRunId)
+  // Sin fase en curso (p. ej. con agentes en paralelo), la primera que está en marcha.
+  const stage =
+    stages.find((s) => s.id === run.currentStageRunId) ??
+    stages.find((s) => s.status === 'RUNNING' || s.status === 'STARTING')
   if (!stage) return base
   if (base === 'waiting') return stage.approval ? 'waiting-review' : 'waiting'
   if (base !== 'running' && base !== 'thinking') return base
@@ -36,22 +43,4 @@ export function richRunState(
   if (/web|search|fetch|browse/i.test(hint)) return 'web-search'
   if (/code|impl|dev/i.test(hint)) return 'coding'
   return base
-}
-
-export function runLive(
-  run: Pick<Run, 'status' | 'currentStageRunId'>,
-  stages: Pick<StageRun, 'id' | 'attempt' | 'retry'>[],
-): { progress: [number, number] | null; message?: string } {
-  const index = stages.findIndex((s) => s.id === run.currentStageRunId)
-  const stage = index >= 0 ? stages[index] : undefined
-  // Con varias fases, el contador dice por cuál va (2/4); con una sola no aporta nada.
-  const progress: [number, number] | null =
-    run.status === 'RUNNING' && stage && stages.length > 1 ? [index + 1, stages.length] : null
-  let message: string | undefined
-  if (run.status === 'RUNNING' && stage && stage.attempt > 1)
-    message =
-      stage.retry && stage.retry.maxAttempts > 1
-        ? retryMessage(stage.attempt - 1, stage.retry.maxAttempts - 1)
-        : `INTENTO ${stage.attempt}`
-  return { progress, message }
 }
