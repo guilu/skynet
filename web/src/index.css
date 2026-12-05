@@ -568,6 +568,16 @@
     box-shadow: 0 0 0 4px var(--primary-soft);
   }
 
+  /* Safari de iOS amplía la página al enfocar un campo con letra de menos de 16 px: en las
+     pantallas táctiles, los campos van a 16 px y no hay zoom. */
+  @media (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+  }
+
   input[type='checkbox'],
   input[type='radio'] {
     width: 18px;
@@ -2723,6 +2733,13 @@
 
   .login-form .btn {
     width: 100%;
+  }
+
+  /* En el móvil, el formulario con más margen a los lados: los campos no van de borde a borde. */
+  @media (max-width: 480px) {
+    main.login:has(.login-card) {
+      padding: 0 calc(var(--space-6) + var(--space-4));
+    }
   }
 
   .login h1:focus {
