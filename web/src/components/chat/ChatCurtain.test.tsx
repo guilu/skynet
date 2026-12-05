@@ -224,5 +224,16 @@ describe('La cortina del chat con Skyny', () => {
     expect(screen.queryByText('Todo tranquilo.')).toBeNull()
     fireEvent.click(within(index).getByRole('button', { name: '¿Qué hay en marcha?' }))
     expect(await screen.findByText('Todo tranquilo.')).toBeVisible()
+    expect(within(index).getByRole('button', { name: '¿Qué hay en marcha?' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+
+    // Alt+↓ marca la siguiente aunque la conversación quepa entera y no haya scroll.
+    fireEvent.keyDown(window, { key: 'ArrowDown', altKey: true })
+    expect(within(index).getByRole('button', { name: '¿Y ayer?' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
   })
 })

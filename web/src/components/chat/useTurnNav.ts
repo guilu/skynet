@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { ChatFolds } from './ChatMessages'
 
 /** Lo que tiene que subir una pregunta para contar como la que se está leyendo. */
 const READING_TOP = 80
+
+/** Tras saltar a una pregunta, lo que dura el desplazamiento: mientras, manda el salto. */
+const JUMP_MS = 1000
 
 /** A partir de cuánto por debajo se ofrece «Ir a la última». */
 const FAR_FROM_END = 320
@@ -20,17 +23,21 @@ export function useTurnNav(
   const [current, setCurrent] = useState(0)
   const [far, setFar] = useState(false)
   const key = turnIds.join(',')
+  // Al saltar, la pregunta elegida queda marcada aunque no llegue arriba (la conversación cabe
+  // entera o es de las últimas): el scroll del salto no la cambia.
+  const jumpedAt = useRef(0)
 
   const measure = useCallback(() => {
     const box = container.current
     if (!box) return
+    setFar(box.scrollHeight - box.scrollTop - box.clientHeight > FAR_FROM_END)
+    if (Date.now() - jumpedAt.current < JUMP_MS) return
     const top = box.getBoundingClientRect().top
     let reading = 0
     box.querySelectorAll<HTMLElement>('[data-turn]').forEach((el, i) => {
       if (el.getBoundingClientRect().top - top <= READING_TOP) reading = i
     })
     setCurrent(reading)
-    setFar(box.scrollHeight - box.scrollTop - box.clientHeight > FAR_FROM_END)
   }, [container])
 
   useEffect(() => {
@@ -47,6 +54,8 @@ export function useTurnNav(
       const box = container.current
       if (!id || !box) return
       folds.set(id, false)
+      jumpedAt.current = Date.now()
+      setCurrent(index)
       // Después de desplegarlo, para que el salto cuente con su alto de verdad.
       requestAnimationFrame(() => {
         box

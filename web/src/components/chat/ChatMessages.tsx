@@ -78,7 +78,7 @@ export function ChatMessages({
               <button type="button" className="chat-a chat-folded" onClick={toggle}>
                 <span className="chat-first">{firstLine(turn.answers[0].body)}</span>
                 <span className="chat-more">
-                  Ver la respuesta · {countLines(turn.answers.map((m) => m.body).join('\n'))} líneas
+                  Ver la respuesta · {lines(countLines(turn.answers.map((m) => m.body).join('\n')))}
                 </span>
               </button>
             ) : (
@@ -127,6 +127,9 @@ export function ChatMessages({
   )
 }
 
+/** «1 línea», «3 líneas». */
+const lines = (n: number) => (n === 1 ? '1 línea' : `${n} líneas`)
+
 /** Qué intercambios están plegados: lo que la persona eligió o, si no eligió, lo de por defecto. */
 export interface ChatFolds {
   folded: (turnId: string, byDefault: boolean) => boolean
@@ -159,7 +162,7 @@ function SkynyAnswer({
       <div className="chat-foot">
         {cut && (
           <button type="button" className="chat-more" onClick={() => setOpen(true)}>
-            Ver todo · {countLines(message.body)} líneas
+            Ver todo · {lines(countLines(message.body))}
           </button>
         )}
         <span className="chat-meta">
