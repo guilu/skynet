@@ -1,5 +1,6 @@
 package dev.skynet.controlplane.chat;
 
+import dev.skynet.controlplane.workflow.QuotaTexts;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -75,6 +76,23 @@ final class SkynyPrompt {
   /** Cómo se dice la hora de ahora en el prompt: «sábado, 5 de diciembre de 2026, 14:27». */
   private static final DateTimeFormatter NOW =
       DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy, H:mm", Locale.forLanguageTag("es"));
+
+  /**
+   * Lo que dice Skyny, sin turno, cuando la cuota de {@code provider} está agotada (CV-C): «Claude
+   * Code está en pausa hasta las 18:40 (ventana de 5 h)…».
+   */
+  static String paused(String provider, ChatModels.Pause pause, Instant now) {
+    String until =
+        pause.resetsAt() == null
+            ? " hasta que se renueve su cuota"
+            : " hasta " + QuotaTexts.time(pause.resetsAt(), now);
+    return QuotaTexts.provider(provider)
+        + " está en pausa"
+        + until
+        + QuotaTexts.window(pause.window())
+        + ": se ha gastado su cuota. Elige otro modelo o proveedor para seguir ahora, o vuelve a"
+        + " escribirme entonces.";
+  }
 
   /** El prompt de una sesión nueva; {@code now} para que sepa qué es «hoy» y «ayer». */
   static String fresh(Context context, List<Line> history, String message, Instant now) {

@@ -44,12 +44,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class Conversations {
 
-  /** El proveedor que contesta (decidido en el estudio de viabilidad: el agente del runner). */
-  public static final String PROVIDER = "claude-code";
-
-  /** El modelo por defecto del chat: rápido y barato. */
-  public static final String DEFAULT_MODEL = "haiku";
-
   /** El tope de un mensaje, en caracteres. */
   public static final int MAX_BODY = 8_000;
 
@@ -91,7 +85,10 @@ public class Conversations {
       Instant updatedAt,
       Instant archivedAt) {}
 
-  /** Un mensaje de una conversación. */
+  /**
+   * Un mensaje de una conversación. Una respuesta de Skyny dice con qué proveedor y modelo se
+   * contestó (CV-C); los demás mensajes los llevan a {@code null}.
+   */
   public record Message(
       UUID id,
       UUID conversationId,
@@ -99,7 +96,9 @@ public class Conversations {
       MessageAuthor author,
       String body,
       List<ChatCard> cards,
-      Instant createdAt) {}
+      Instant createdAt,
+      String provider,
+      String model) {}
 
   /** Una conversación con todos sus mensajes, en orden. */
   public record Thread(Conversation conversation, List<Message> messages) {}
@@ -115,6 +114,7 @@ public class Conversations {
   private final TimeSource time;
   private final ChatAgents chats;
   private final RunnerDirectory runners;
+  private final ChatModels models;
   private final JsonMapper json = JsonMapper.builder().build();
 
   Conversations(
@@ -125,7 +125,8 @@ public class Conversations {
       PayloadRedactor redactor,
       TimeSource time,
       ChatAgents chats,
-      RunnerDirectory runners) {
+      RunnerDirectory runners,
+      ChatModels models) {
     this.jdbc = jdbc;
     this.projects = projects;
     this.workItems = workItems;
@@ -134,6 +135,7 @@ public class Conversations {
     this.time = time;
     this.chats = chats;
     this.runners = runners;
+    this.models = models;
   }
 
   /**
@@ -141,10 +143,19 @@ public class Conversations {
    * título, lo da el primer mensaje; sin título ni mensaje, «Conversación nueva».
    *
    * @param message primer mensaje de la persona, o {@code null}
+   * @param provider proveedor que contesta, o {@code null} para el del chat (CV-C)
+   * @param model modelo, o {@code null} para el del proveedor
    */
   @Transactional
   public Thread create(
-      UUID projectId, UUID workItemId, String title, String message, String actor) {
+      UUID projectId,
+      UUID workItemId,
+      String title,
+      String message,
+      String provider,
+      String model,
+      String actor) {
+    ChatModels.Choice choice = models.choose(provider, model);
     if (workItemId != null) {
       WorkItem item = workItems.get(workItemId);
       if (projectId != null && !projectId.equals(item.getProjectId())) {
@@ -169,8 +180,8 @@ public class Conversations {
             name,
             projectId,
             workItemId,
-            PROVIDER,
-            DEFAULT_MODEL,
+            choice.provider(),
+            choice.model(),
             ConversationState.IDLE.name(),
             Timestamp.from(now),
             actor,
@@ -185,6 +196,8 @@ public class Conversations {
     if (workItemId != null) {
       payload.put("workItemId", workItemId.toString());
     }
+    payload.put("provider", choice.provider());
+    payload.put("model", choice.model());
     payload.put("actor", actor);
     events.append(EventDraft.of(AGGREGATE, id, "chat.conversation.created", null, payload, now));
     if (text != null) {
@@ -222,9 +235,11 @@ public class Conversations {
     Conversation conversation = get(id);
     List<Message> messages =
         jdbc.sql(
-                "SELECT id, conversation_id, seq, author, body, CAST(cards AS text) AS cards,"
-                    + " created_at FROM conversation_message WHERE conversation_id = ?"
-                    + " ORDER BY seq")
+                "SELECT m.id, m.conversation_id, m.seq, m.author, m.body,"
+                    + " CAST(m.cards AS text) AS cards, m.created_at, t.provider, t.model"
+                    + " FROM conversation_message m"
+                    + " LEFT JOIN chat_turn t ON t.agent_run_id = m.agent_run_id"
+                    + " WHERE m.conversation_id = ? ORDER BY m.seq")
             .param(id)
             .query(this::message)
             .list();
@@ -276,15 +291,65 @@ public class Conversations {
   }
 
   /**
+   * Cambia el proveedor o el modelo de una conversación (CV-C): vale desde el siguiente mensaje. Lo
+   * que llegue vacío se queda como estaba. Con otro proveedor, el siguiente turno no puede
+   * continuar la sesión del anterior y empieza una nueva con lo hablado.
+   */
+  @Transactional
+  public Conversation update(UUID id, String provider, String model, String actor) {
+    Conversation conversation = lock(id);
+    if (conversation.archivedAt() != null) {
+      throw new ConflictException("La conversación está archivada");
+    }
+    String p = provider == null || provider.isBlank() ? conversation.provider() : provider;
+    // Al cambiar de proveedor sin modelo, el del proveedor nuevo.
+    String m =
+        model != null && !model.isBlank()
+            ? model
+            : p.equals(conversation.provider()) ? conversation.model() : null;
+    ChatModels.Choice choice = models.choose(p, m);
+    if (choice.provider().equals(conversation.provider())
+        && choice.model().equals(conversation.model())) {
+      return conversation;
+    }
+    Instant now = time.now();
+    jdbc.sql("UPDATE conversation SET provider = ?, model = ?, updated_at = ? WHERE id = ?")
+        .params(choice.provider(), choice.model(), Timestamp.from(now), id)
+        .update();
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("conversationId", id.toString());
+    payload.put("provider", choice.provider());
+    payload.put("model", choice.model());
+    payload.put("previousProvider", conversation.provider());
+    payload.put("previousModel", conversation.model());
+    payload.put("actor", actor);
+    events.append(EventDraft.of(AGGREGATE, id, "chat.conversation.updated", null, payload, now));
+    return get(id);
+  }
+
+  /**
    * Pone en cola el turno de Skyny que contesta a {@code message}: continúa la sesión del turno
-   * anterior si su runner sigue en línea, o empieza una nueva con lo hablado hasta ahora. Sin
-   * runner del chat en línea, nadie contesta.
+   * anterior si su runner sigue en línea y es del mismo proveedor, o empieza una nueva con lo
+   * hablado hasta ahora. Sin runner del chat en línea, nadie contesta. Con la cuota del proveedor
+   * agotada, Skyny lo dice en el acto y no se encola nada: esperar horas no sirve en un chat.
    */
   private ConversationState answer(Conversation conversation, Message message) {
     Optional<ChatAgents.Previous> previous =
-        chats.previous(conversation.id()).filter(p -> runners.chatAvailable(p.runnerId()));
+        chats
+            .previous(conversation.id(), conversation.provider())
+            .filter(p -> runners.chatAvailable(p.runnerId()));
     if (previous.isEmpty() && !runners.chatAvailable()) {
       return ConversationState.OFFLINE;
+    }
+    Optional<ChatModels.Pause> pause = models.pause(conversation.provider(), conversation.model());
+    if (pause.isPresent()) {
+      append(
+          conversation.id(),
+          MessageAuthor.SKYNY,
+          SkynyPrompt.paused(conversation.provider(), pause.get(), time.now()),
+          List.of(),
+          time.now());
+      return ConversationState.IDLE;
     }
     String prompt =
         previous.isPresent()
@@ -295,7 +360,12 @@ public class Conversations {
                 message.body(),
                 time.now());
     chats.queue(
-        conversation.id(), message.id(), conversation.model(), prompt, previous.orElse(null));
+        conversation.id(),
+        message.id(),
+        conversation.provider(),
+        conversation.model(),
+        prompt,
+        previous.orElse(null));
     return ConversationState.ANSWERING;
   }
 
@@ -329,7 +399,8 @@ public class Conversations {
             MessageAuthor.SKYNY,
             redactor.redact(text),
             proposals(finished),
-            now);
+            now,
+            finished.agentRunId());
     setState(finished.conversationId(), ConversationState.IDLE);
     return message;
   }
@@ -421,7 +492,9 @@ public class Conversations {
             .params(id, summarized)
             .query(Boolean.class)
             .single();
-    if (!news || !runners.chatAvailable()) {
+    if (!news
+        || !runners.chatAvailable()
+        || models.pause(conversation.provider(), conversation.model()).isPresent()) {
       return false;
     }
     List<SkynyPrompt.Line> lines = history(id, Integer.MAX_VALUE);
@@ -438,6 +511,7 @@ public class Conversations {
     chats.queueSummary(
         id,
         last,
+        conversation.provider(),
         conversation.model(),
         ChatSummary.prompt(
             conversation.projectKey(), conversation.projectName(), conversation.title(), lines));
@@ -487,6 +561,17 @@ public class Conversations {
   /** Añade un mensaje al final de la conversación y lo anuncia. */
   private Message append(
       UUID conversationId, MessageAuthor author, String body, List<ChatCard> cards, Instant now) {
+    return append(conversationId, author, body, cards, now, null);
+  }
+
+  /** Añade un mensaje; {@code agentRunId} es el turno de Skyny que lo escribió, o {@code null}. */
+  private Message append(
+      UUID conversationId,
+      MessageAuthor author,
+      String body,
+      List<ChatCard> cards,
+      Instant now,
+      UUID agentRunId) {
     int seq =
         jdbc.sql(
                 "UPDATE conversation SET message_count = message_count + 1, updated_at = ?"
@@ -497,7 +582,7 @@ public class Conversations {
     UUID id = UUID.randomUUID();
     jdbc.sql(
             "INSERT INTO conversation_message (id, conversation_id, seq, author, body, cards,"
-                + " created_at) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?)")
+                + " created_at, agent_run_id) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?)")
         .params(
             id,
             conversationId,
@@ -505,7 +590,8 @@ public class Conversations {
             author.name(),
             body,
             json.writeValueAsString(cards),
-            Timestamp.from(now))
+            Timestamp.from(now),
+            agentRunId)
         .update();
     events.append(
         EventDraft.of(
@@ -523,7 +609,15 @@ public class Conversations {
                 "author",
                 author.name()),
             now));
-    return new Message(id, conversationId, seq, author, body, cards, now);
+    String[] turn =
+        agentRunId == null
+            ? new String[2]
+            : jdbc.sql("SELECT provider, model FROM chat_turn WHERE agent_run_id = ?")
+                .param(agentRunId)
+                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)})
+                .optional()
+                .orElse(new String[2]);
+    return new Message(id, conversationId, seq, author, body, cards, now, turn[0], turn[1]);
   }
 
   private void setState(UUID id, ConversationState state) {
@@ -599,7 +693,9 @@ public class Conversations {
         MessageAuthor.valueOf(rs.getString("author")),
         rs.getString("body"),
         json.readValue(rs.getString("cards"), new TypeReference<List<ChatCard>>() {}),
-        instant(rs, "created_at"));
+        instant(rs, "created_at"),
+        rs.getString("provider"),
+        rs.getString("model"));
   }
 
   private static Instant instant(ResultSet rs, String column) throws SQLException {

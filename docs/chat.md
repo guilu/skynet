@@ -61,11 +61,11 @@ Una **conversación** (tabla `conversation`) tiene:
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Título             | El que se le da, o la primera línea del primer mensaje (hasta 80 caracteres). Sin ninguno, «Conversación nueva».                                                                      |
 | Contexto           | El proyecto y el trabajo desde los que se abrió, si los hay. Con un trabajo basta: el proyecto sale de él. Si se purga el proyecto o el trabajo, la conversación sigue, sin contexto. |
-| Proveedor y modelo | `claude-code` y `haiku`.                                                                                                                                                              |
+| Proveedor y modelo | Los que se eligen al crearla o después (CV-C, ver «Proveedor y modelo»). Por defecto, `claude-code` y `haiku`.                                                                        |
 | Estado             | `IDLE` (nadie contesta ni falta nada), `ANSWERING` (Skyny está contestando, desde CH-C) u `OFFLINE` (el último mensaje no tiene quien lo conteste).                                   |
 | Archivada          | Una conversación archivada sale de la lista y ya no admite mensajes, pero se sigue leyendo.                                                                                           |
 
-Sus **mensajes** (tabla `conversation_message`) van en orden (`seq`, desde 1). Cada uno tiene su autor (`USER` o `SKYNY`), su texto (hasta 8 000 caracteres) y sus tarjetas (`cards`: una ejecución, una entrada de memoria, una acción por confirmar). El texto pasa por la misma redacción de secretos que los eventos y la memoria.
+Sus **mensajes** (tabla `conversation_message`) van en orden (`seq`, desde 1). Cada uno tiene su autor (`USER` o `SKYNY`), su texto (hasta 8 000 caracteres), en las respuestas de Skyny el proveedor y el modelo con que se contestó (`provider`, `model`, del turno que la escribió: CV-C) y sus tarjetas (`cards`: una ejecución, una entrada de memoria, una acción por confirmar). El texto pasa por la misma redacción de secretos que los eventos y la memoria.
 
 Mientras Skyny contesta, no se puede escribir otro mensaje en la misma conversación: va uno cada vez.
 
@@ -73,14 +73,16 @@ Cada mensaje de la persona lo contesta un **turno de Skyny** en un runner (CH-C,
 
 ## API
 
-| Llamada                                 | Qué hace                                                                                                                                                                                |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/conversations`               | Crea una conversación. Cuerpo: `projectId`, `workItemId`, `title` y `message`, todos opcionales. Devuelve `{conversation, messages}`.                                                   |
-| `GET /api/conversations`                | Las conversaciones, la de actividad más reciente primero. `projectId` filtra por proyecto; `archived` es `false` (por defecto), `true` o `all`; `limit` va de 1 a 100 (20 por defecto). |
-| `GET /api/conversations/{id}`           | La conversación con todos sus mensajes.                                                                                                                                                 |
-| `POST /api/conversations/{id}/messages` | Escribe un mensaje: `{"body": "…"}`. Devuelve `{message, conversation}`. 409 si está archivada o si Skyny aún contesta el anterior.                                                     |
-| `POST /api/conversations/{id}/stop`     | Para el turno de Skyny en curso, si lo hay (CH-C).                                                                                                                                      |
-| `POST /api/conversations/{id}/archive`  | La archiva. Archivar una ya archivada no hace nada.                                                                                                                                     |
+| Llamada                                 | Qué hace                                                                                                                                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/conversations`               | Crea una conversación. Cuerpo: `projectId`, `workItemId`, `title`, `message`, `provider` y `model`, todos opcionales. Devuelve `{conversation, messages}`. 400 si el proveedor o el modelo no están en el catálogo. |
+| `PATCH /api/conversations/{id}`         | Cambia `provider` y `model` (CV-C); lo que no llega se queda como estaba y, con otro proveedor sin modelo, el suyo por defecto. Vale desde el siguiente mensaje. 400 fuera del catálogo; 409 si está archivada.     |
+| `GET /api/chat/models`                  | El catálogo de proveedores y modelos del chat, con lo que hay ahora mismo (CV-C).                                                                                                                                   |
+| `GET /api/conversations`                | Las conversaciones, la de actividad más reciente primero. `projectId` filtra por proyecto; `archived` es `false` (por defecto), `true` o `all`; `limit` va de 1 a 100 (20 por defecto).                             |
+| `GET /api/conversations/{id}`           | La conversación con todos sus mensajes.                                                                                                                                                                             |
+| `POST /api/conversations/{id}/messages` | Escribe un mensaje: `{"body": "…"}`. Devuelve `{message, conversation}`. 409 si está archivada o si Skyny aún contesta el anterior.                                                                                 |
+| `POST /api/conversations/{id}/stop`     | Para el turno de Skyny en curso, si lo hay (CH-C).                                                                                                                                                                  |
+| `POST /api/conversations/{id}/archive`  | La archiva. Archivar una ya archivada no hace nada.                                                                                                                                                                 |
 
 ## Eventos
 
@@ -88,7 +90,8 @@ Cada cambio deja un evento en el registro, con `aggregate_type = conversation` y
 
 | Evento                         | Cuándo                                    | Datos                                                                                                   |
 | ------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `chat.conversation.created`    | Al crearla                                | `conversationId`, `title`, `projectId`, `workItemId`, `actor`                                           |
+| `chat.conversation.created`    | Al crearla                                | `conversationId`, `title`, `projectId`, `workItemId`, `provider`, `model`, `actor`                      |
+| `chat.conversation.updated`    | Al cambiar su proveedor o modelo (CV-C)   | `conversationId`, `provider`, `model`, `previousProvider`, `previousModel`, `actor`                     |
 | `chat.message.created`         | Con cada mensaje                          | `conversationId`, `messageId`, `seq`, `author`                                                          |
 | `chat.conversation.archived`   | Al archivarla                             | `conversationId`, `actor`                                                                               |
 | `chat.action.*`                | Con cada acción por confirmar (ver abajo) | `conversationId`, `actionId`, `kind`                                                                    |
@@ -158,6 +161,32 @@ El token de la conversación no llega a las rutas de la web: Skyny no puede conf
 
 Cada paso deja su evento, con la conversación como agregado: `chat.action.proposed` (con el resumen), `chat.action.confirmed` (con el actor y la tarjeta del resultado), `chat.action.rejected` y `chat.action.failed` (con el motivo). Todos llevan `conversationId`, `actionId` y `kind`.
 
+## Proveedor y modelo
+
+Cada conversación contesta con un proveedor y un modelo (CV-C), que se eligen al crearla (`provider`, `model`) o después (`PATCH /api/conversations/{id}`), y valen desde el siguiente mensaje. `GET /api/chat/models` da el catálogo con lo que hay ahora mismo:
+
+```json
+[
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "available": true,
+    "pause": null,
+    "defaultModel": "haiku",
+    "models": [
+      { "id": "haiku", "name": "Haiku" },
+      { "id": "sonnet", "name": "Sonnet" },
+      { "id": "opus", "name": "Opus" }
+    ]
+  }
+]
+```
+
+- **Proveedores:** Claude Code, con los alias `haiku`, `sonnet` y `opus` (el CLI los resuelve al último modelo de cada familia). Codex llega con CV-E y Antigravity con CV-F.
+- **`available`:** si hay un runner del chat en línea.
+- **`pause`:** si la cuota del proveedor está agotada en todos sus runners, cuál (`window`: `five_hour`, `seven_day`) y hasta cuándo (`resetsAt`). La da la misma lógica que «Continuar tras la cuota» (CQ-A): con ese ajuste apagado, no se mira.
+- **Cuota agotada:** si la persona escribe con el proveedor en pausa, no se encola ningún turno (esperar horas no sirve en un chat): Skyny contesta en el acto «Claude Code está en pausa hasta las 18:40 (ventana de 5 h): se ha gastado su cuota. Elige otro modelo o proveedor…» y la conversación sigue en `IDLE`. El resumen a la memoria espera a que haya cuota.
+
 ## El turno de Skyny
 
 Cada mensaje de la persona lo contesta un agente de Claude Code en un runner (CH-C). Es una invocación en `agent_run`, como las de los workflows (la cuota, el coste, la auditoría y la cancelación de siempre), pero con `role = 'chat'` y **sin fase, ejecución ni repositorio**. La tabla `chat_turn` dice de qué conversación es cada turno y a qué mensaje contesta.
@@ -165,9 +194,9 @@ Cada mensaje de la persona lo contesta un agente de Claude Code en un runner (CH
 - **Quién lo ejecuta:** un runner en línea que tiene Claude Code y declara entre sus proveedores `skyny-chat` (`ChatTurn.RUNNER_FEATURE`). Un runner que no lo declara no recibe turnos. Sin ninguno, la conversación queda en `OFFLINE`.
 - **Primer turno:** una sesión nueva. Su prompt dice quién es Skyny y qué puede hacer, qué hora es en España, el proyecto y el trabajo de la conversación, lo hablado hasta ahora (los últimos 20 mensajes, hasta 24 000 caracteres) y el mensaje.
 - **Cómo contesta** (CV-B, `SkynyPrompt.ROLE`): la primera línea responde en una frase; si hay más, apartados cortos (`###`) con listas, y una tabla cuando hay varias cosas con los mismos datos. Los estados van en negrita con una palabra fija (hecho, falló, cancelada, en marcha, esperando, pendiente) para que la cortina los pinte de color; lo que nombra va enlazado a su página (`/runs/<id>`, `/work-items/<id>`…) y las horas, en hora de España, sin segundos ni «UTC».
-- **Los siguientes:** continúan la sesión del último turno que terminó bien (`RESUME`), en su runner, solo con el mensaje nuevo. Si ese runner ya no está en línea, empieza una sesión nueva en otro, con lo hablado.
+- **Los siguientes:** continúan la sesión del último turno que terminó bien (`RESUME`), en su runner, solo con el mensaje nuevo (con el modelo de ahora, si se cambió). Si ese runner ya no está en línea, o el último turno era de otro proveedor, empieza una sesión nueva, con lo hablado.
 - **Lo que puede usar:** solo las herramientas del MCP de Skynet (`allowedTools = ["mcp__skynet"]`), con el token de la conversación que el runner pide al arrancar (`POST /api/runner/agent-runs/{turno}/chat-token`, solo para un turno suyo que no ha terminado). El token deja de valer al terminar el turno.
-- **Modelo y límites:** el de la conversación (Haiku), 30 turnos del agente, 0,50 $ y 5 minutos como mucho.
+- **Modelo y límites:** el proveedor y el modelo de la conversación; 30 turnos del agente y 5 minutos como mucho. Sin tope en dólares (CV-C): los proveedores van con la suscripción de la cuenta del runner y lo que cuenta es su cuota.
 - **La respuesta:** al terminar, lo último que dijo el agente (su `agent.result`) se guarda como mensaje de Skyny, con las acciones que propuso durante el turno como tarjetas (`action`), y la conversación vuelve a `IDLE`. Si el turno falla, el mensaje lo dice: «No he podido contestar: …».
 - **Parar:** `POST /api/conversations/{id}/stop` cancela el turno en cola en el acto; uno en marcha recibe la orden de parar y su fin llega con el proceso.
 - **Un turno que nadie recoge:** si lleva más de 2 minutos en cola cuando la persona vuelve a escribir, se retira («ningún runner del chat lo recogió a tiempo») y no bloquea la conversación.

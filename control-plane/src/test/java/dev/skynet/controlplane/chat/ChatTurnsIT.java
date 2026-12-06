@@ -8,6 +8,8 @@ import dev.skynet.protocol.NormalizedEvent;
 import dev.skynet.protocol.runner.ChatTurn;
 import dev.skynet.protocol.runner.EventBatch;
 import dev.skynet.protocol.runner.ProviderInfo;
+import dev.skynet.protocol.runner.QuotaSample;
+import dev.skynet.protocol.runner.RunnerHeartbeat;
 import dev.skynet.protocol.runner.RunnerRegistration;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -371,6 +373,81 @@ class ChatTurnsIT extends IntegrationTest {
     return commands.getFirst();
   }
 
+  @Test
+  void theTurnUsesTheConversationModelWithoutADollarLimit() {
+    Runner runner = chatRunner("portatil");
+    String conversation =
+        post("/api/conversations", Map.of("message", "Hola", "model", "sonnet"))
+            .path("conversation")
+            .path("id")
+            .asString();
+    JsonNode start = only(runner.claim());
+    assertThat(start.path("start").path("model").asString()).isEqualTo("sonnet");
+    // Con la suscripción no hay tope en dólares: solo pasos y tiempo.
+    assertThat(start.path("start").path("limits").path("maxBudgetUsd").isNull()).isTrue();
+    assertThat(start.path("start").path("limits").path("maxTurns").asInt()).isEqualTo(30);
+    String turn = start.path("agentRunId").asString();
+    assertThat(
+            jdbc.sql(
+                    "SELECT CAST(payload AS text) FROM event WHERE aggregate_id = ?"
+                        + " AND event_type = 'agent.spawned'")
+                .param(UUID.fromString(turn))
+                .query(String.class)
+                .single())
+        .contains("\"model\": \"sonnet\"")
+        .doesNotContain("maxBudgetUsd");
+    runner.answer(turn, "6f1c1d1e-0000-4000-8000-000000000003", "Hola.");
+
+    // Otro modelo del mismo proveedor continúa la sesión, ya con el modelo nuevo.
+    http.patch()
+        .uri("/api/conversations/" + conversation)
+        .body(Map.of("model", "opus"))
+        .retrieve()
+        .toBodilessEntity();
+    post("/api/conversations/" + conversation + "/messages", Map.of("body", "¿Y ahora?"));
+    JsonNode resume = only(runner.claim());
+    assertThat(resume.path("type").asString()).isEqualTo("RESUME");
+    assertThat(resume.path("start").path("model").asString()).isEqualTo("opus");
+    runner.answer(
+        resume.path("agentRunId").asString(), "6f1c1d1e-0000-4000-8000-000000000003", "Ahora.");
+
+    // Cada respuesta dice con qué se contestó, aunque luego se cambiara; la persona, nada.
+    JsonNode messages = get("/api/conversations/" + conversation).path("messages");
+    assertThat(
+            messages
+                .valueStream()
+                .map(m -> m.path("author").asString() + " " + m.path("model").asString()))
+        .containsExactly("USER ", "SKYNY sonnet", "USER ", "SKYNY opus");
+    assertThat(messages.get(1).path("provider").asString()).isEqualTo("claude-code");
+  }
+
+  @Test
+  void withTheQuotaSpentSkynySaysSoAtOnceAndQueuesNothing() {
+    Runner runner = chatRunner("portatil");
+    Instant resets = Instant.now().plus(Duration.ofHours(2));
+    runner.quota(1.0, resets);
+    assertThat(get("/api/chat/models").get(0).path("pause").path("window").asString())
+        .isEqualTo("five_hour");
+
+    JsonNode created = post("/api/conversations", Map.of("message", "¿Qué hay en marcha?"));
+    assertThat(created.path("conversation").path("state").asString()).isEqualTo("IDLE");
+    JsonNode reply = created.path("messages").get(1);
+    assertThat(reply.path("author").asString()).isEqualTo("SKYNY");
+    assertThat(reply.path("body").asString())
+        .startsWith("Claude Code está en pausa hasta ")
+        .contains("(ventana de 5 h)")
+        .contains("Elige otro modelo o proveedor");
+    assertThat(runner.claim()).isEmpty();
+    assertThat(count("SELECT count(*) FROM agent_run")).isZero();
+
+    // Con cuota otra vez, contesta como siempre.
+    runner.quota(0.4, resets);
+    post(
+        "/api/conversations/" + created.path("conversation").path("id").asString() + "/messages",
+        Map.of("body", "¿Y ahora?"));
+    assertThat(only(runner.claim()).path("type").asString()).isEqualTo("START");
+  }
+
   private Runner chatRunner(String name) {
     return register(
         name,
@@ -422,6 +499,30 @@ class ChatTurnsIT extends IntegrationTest {
         claimed.add(command);
       }
       return claimed;
+    }
+
+    /** La cuota de Claude Code en la ventana de 5 h, como la manda el latido. */
+    void quota(double used, Instant resets) {
+      http.post()
+          .uri("/api/runner/heartbeat")
+          .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+          .body(
+              new RunnerHeartbeat(
+                  2,
+                  List.of(),
+                  null,
+                  List.of(
+                      new QuotaSample(
+                          "claude-code",
+                          QuotaSample.DEFAULT_BUCKET,
+                          null,
+                          QuotaSample.FIVE_HOUR,
+                          used,
+                          resets,
+                          "max",
+                          Instant.now()))))
+          .retrieve()
+          .toBodilessEntity();
     }
 
     JsonNode chatToken(String turn) {
