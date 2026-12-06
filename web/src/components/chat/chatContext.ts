@@ -64,8 +64,14 @@ export function suggestions(pathname: string): Suggestion[] {
 /** «haiku» → «Haiku». */
 export function modelName(model: string | null | undefined): string {
   if (!model) return 'Haiku'
-  return model.charAt(0).toUpperCase() + model.slice(1)
+  // «default»: el CLI usa el modelo de su configuración (Codex, CV-E).
+  if (model === 'default') return 'Por defecto'
+  // Los alias de Claude con mayúscula; los nombres de otros proveedores, tal cual.
+  if (CLAUDE_ALIASES.has(model)) return model.charAt(0).toUpperCase() + model.slice(1)
+  return model
 }
+
+const CLAUDE_ALIASES = new Set(['haiku', 'sonnet', 'opus'])
 
 /** «Claude · Haiku», «Codex · gpt-5.5»: lo que dice el selector del modelo (CV-D). */
 export function choiceLabel(provider: string | null | undefined, model: string | null | undefined) {

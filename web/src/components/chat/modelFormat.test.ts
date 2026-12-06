@@ -16,12 +16,13 @@ const provider = (over: Partial<ChatProvider> = {}): ChatProvider => ({
 describe('El selector del modelo', () => {
   it('dice el proveedor corto y el modelo', () => {
     expect(choiceLabel('claude-code', 'sonnet')).toBe('Claude · Sonnet')
-    expect(choiceLabel('codex', 'gpt-5.5')).toBe('Codex · Gpt-5.5')
+    expect(choiceLabel('codex', 'gpt-5.5')).toBe('Codex · gpt-5.5')
+    expect(choiceLabel('codex', 'default')).toBe('Codex · Por defecto')
   })
 
   it('una respuesta dice su modelo, y el proveedor si no es Claude', () => {
     expect(answeredBy({ provider: 'claude-code', model: 'opus' }, 'haiku')).toBe('Opus')
-    expect(answeredBy({ provider: 'codex', model: 'gpt-5.5' })).toBe('Codex · Gpt-5.5')
+    expect(answeredBy({ provider: 'codex', model: 'gpt-5.5' })).toBe('Codex · gpt-5.5')
     // Las de antes de CV-C no lo guardan: el de la conversación.
     expect(answeredBy({}, 'sonnet')).toBe('Sonnet')
   })
