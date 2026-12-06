@@ -464,6 +464,7 @@ describe('providerName', () => {
   it('marca Gemini CLI como retirado y conoce Antigravity', () => {
     expect(providerName('antigravity')).toBe('Antigravity CLI')
     expect(providerName('skyny-chat')).toBe('Chat con Skyny')
+    expect(providerName('skyny-chat-codex')).toBe('Chat con Skyny (Codex)')
     expect(providerName('gemini')).toBe('Gemini CLI (retirado)')
     expect(providerName('otro')).toBe('otro')
   })

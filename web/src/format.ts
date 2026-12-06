@@ -564,6 +564,8 @@ const PROVIDER_NAMES: Record<string, string> = {
   antigravity: 'Antigravity CLI',
   // No es un CLI: el runner lo declara si atiende el chat con Skyny (CH-C).
   'skyny-chat': 'Chat con Skyny',
+  // Lo mismo con Codex (CV-E).
+  'skyny-chat-codex': 'Chat con Skyny (Codex)',
   // Retirado en AR-B: solo sale en el histórico.
   gemini: 'Gemini CLI (retirado)',
 }
