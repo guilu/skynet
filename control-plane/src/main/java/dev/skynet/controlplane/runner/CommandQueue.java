@@ -9,6 +9,7 @@ import dev.skynet.controlplane.workflow.AgentRunWithdrawn;
 import dev.skynet.controlplane.workflow.RunService;
 import dev.skynet.controlplane.workflow.VerificationQueued;
 import dev.skynet.controlplane.workflow.WorkspaceCleanupRequested;
+import dev.skynet.protocol.AgentProviderKind;
 import dev.skynet.protocol.runner.ChatTurn;
 import dev.skynet.protocol.runner.CleanupWorkspace;
 import dev.skynet.protocol.runner.RunVerification;
@@ -204,9 +205,11 @@ class CommandQueue {
                       + " = ? AND agent_run_id IN (SELECT a.id FROM agent_run a WHERE (a.provider"
                       + " = ? OR a.provider IN (SELECT p.provider FROM runner_provider p"
                       + " WHERE p.runner_id = ?))"
-                      // Un turno del chat (CH-C), solo para un runner que sabe ejecutarlo.
+                      // Un turno del chat (CH-C), solo para un runner que sabe contestar con su
+                      // proveedor (CV-E): skyny-chat con Claude Code, skyny-chat-<proveedor> si no.
                       + " AND (a.role IS DISTINCT FROM 'chat' OR EXISTS (SELECT 1 FROM"
-                      + " runner_provider f WHERE f.runner_id = ? AND f.provider = ?))))"
+                      + " runner_provider f WHERE f.runner_id = ? AND f.provider = CASE WHEN"
+                      + " a.provider = ? THEN ? ELSE ? || '-' || a.provider END))))"
                       + " OR (runner_id = ? AND type IN (?, ?)"
                       + " AND delivery_count = 0)) ORDER BY created_at LIMIT ? FOR UPDATE SKIP"
                       + " LOCKED")
@@ -216,6 +219,8 @@ class CommandQueue {
                   AgentRun.PROVIDER_COMMAND,
                   runnerId,
                   runnerId,
+                  AgentProviderKind.CLAUDE_CODE.id(),
+                  ChatTurn.RUNNER_FEATURE,
                   ChatTurn.RUNNER_FEATURE,
                   runnerId,
                   RunnerCommandType.START.name(),

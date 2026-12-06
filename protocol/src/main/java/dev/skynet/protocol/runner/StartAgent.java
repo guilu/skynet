@@ -186,11 +186,13 @@ public record StartAgent(
   }
 
   /**
-   * Un turno del chat con Skyny (CH-C): Claude Code, sin worktree, con las herramientas que se
-   * indican; con {@code resume}, continúa la sesión del turno anterior.
+   * Un turno del chat con Skyny (CH-C): sin worktree, con las herramientas que se indican; con
+   * {@code resume}, continúa la sesión del turno anterior. {@code provider} es el de la
+   * conversación (CV-E); {@code null}, Claude Code.
    */
   public static StartAgent chatTurn(
       ChatTurn chat,
+      String provider,
       UUID sessionId,
       String prompt,
       List<String> allowedTools,
@@ -213,7 +215,7 @@ public record StartAgent(
         null,
         null,
         null,
-        null,
+        provider,
         null,
         null,
         List.of(),

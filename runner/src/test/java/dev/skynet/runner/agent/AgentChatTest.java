@@ -13,6 +13,7 @@ import dev.skynet.protocol.runner.StartAgent;
 import dev.skynet.runner.TestAgents;
 import dev.skynet.runner.chat.ChatSessions;
 import dev.skynet.runner.journal.Journal;
+import dev.skynet.runner.provider.ProviderRegistry;
 import dev.skynet.runner.supervisor.ProcessSupervisor;
 import dev.skynet.runner.workspace.WorkspaceManager;
 import java.io.IOException;
@@ -100,7 +101,7 @@ class AgentChatTest {
             journal,
             new ProcessSupervisor(),
             new WorkspaceManager(dir.resolve("workspaces")),
-            TestAgents.fakeProviders(env),
+            ProviderRegistry.of(TestAgents.fakeClaude(env), TestAgents.fakeCodex()),
             env,
             dir.resolve("logs"),
             Duration.ofSeconds(2),
@@ -168,6 +169,59 @@ class AgentChatTest {
   }
 
   @Test
+  void withCodexTheTurnIsReadOnlyAsksSkynetThroughItsMcpAndTheNextResumesItsThread()
+      throws Exception {
+    Path log = dir.resolve("mcp-codex.log");
+    UUID conversation = UUID.randomUUID();
+    UUID first = UUID.randomUUID();
+    executor(
+            Map.of(
+                "FAKE_MCP_CALLS",
+                "[{\"tool\": \"estado\", \"arguments\": {}}]",
+                "FAKE_MCP_LOG",
+                log.toString(),
+                "FAKE_MCP_SERVER",
+                ChatSessions.SERVER),
+            this::issue)
+        .start(turn("codex", null, first, conversation, UUID.randomUUID(), null));
+
+    assertThat(awaitExit(first).payload()).containsEntry("exitCode", 0);
+    assertThat(issued).containsExactly(first);
+    assertThat(requests).containsExactly("/api/dashboard Bearer " + TOKEN);
+    List<JsonNode> responses = Files.readAllLines(log).stream().map(JSON::readTree).toList();
+    assertThat(responses.getLast().path("result").path("isError").asBoolean(true)).isFalse();
+    assertThat(dir.resolve("chat").resolve(conversation.toString())).isDirectory();
+    assertThat(dir.resolve("workspaces")).doesNotExist();
+    assertThat(dir.resolve("logs").resolve(first + ".memory-token")).doesNotExist();
+    String thread = threadOf(first);
+    assertThat(thread).isNotBlank();
+    assertThat(events(first)).contains("agent.result");
+
+    UUID second = UUID.randomUUID();
+    executor.start(
+        turn(
+            "codex",
+            "gpt-prueba",
+            second,
+            conversation,
+            UUID.randomUUID(),
+            new ResumeFrom(thread, false, "chat", "chat")));
+    assertThat(awaitExit(second).payload()).containsEntry("exitCode", 0);
+    assertThat(threadOf(second)).isEqualTo(thread);
+    assertThat(issued).containsExactly(first, second);
+  }
+
+  /** La sesión de Codex que contó el turno ({@code thread.started}). */
+  private String threadOf(UUID agentRunId) {
+    return journal.pending(1000).stream()
+        .filter(e -> e.agentRunId().equals(agentRunId))
+        .filter(e -> e.type().wireName().equals("agent.session.started"))
+        .map(e -> String.valueOf(e.payload().get("sessionId")))
+        .findFirst()
+        .orElse(null);
+  }
+
+  @Test
   void withoutChatOrWithoutItsTokenTheTurnDoesNotStart() throws Exception {
     UUID unattended = UUID.randomUUID();
     executor(Map.of(), null).start(turn(unattended, UUID.randomUUID(), UUID.randomUUID(), null));
@@ -192,14 +246,25 @@ class AgentChatTest {
   }
 
   private RunnerCommand turn(UUID agentRunId, UUID conversation, UUID session, ResumeFrom resume) {
+    return turn("claude-code", "haiku", agentRunId, conversation, session, resume);
+  }
+
+  private RunnerCommand turn(
+      String provider,
+      String model,
+      UUID agentRunId,
+      UUID conversation,
+      UUID session,
+      ResumeFrom resume) {
     StartAgent start =
         withFakeMcp(
             StartAgent.chatTurn(
                 new ChatTurn(conversation),
+                provider,
                 session,
                 "¿Qué hay en curso?",
                 List.of("mcp__" + ChatSessions.SERVER),
-                "haiku",
+                model,
                 AgentLimits.none(),
                 resume));
     return resume == null
@@ -224,7 +289,12 @@ class AgentChatTest {
         t.model(),
         t.limits(),
         t.resume(),
-        List.of("FAKE_CLAUDE_FIXTURE", "FAKE_MCP_CALLS", "FAKE_MCP_LOG", "FAKE_MCP_SERVER"),
+        List.of(
+            "FAKE_CLAUDE_FIXTURE",
+            "FAKE_CODEX_FIXTURE",
+            "FAKE_MCP_CALLS",
+            "FAKE_MCP_LOG",
+            "FAKE_MCP_SERVER"),
         t.workspace(),
         t.command(),
         t.outputSchema(),

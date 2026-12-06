@@ -33,6 +33,9 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>{@code FAKE_CODEX_RESUME_FIXTURE}: el fixture con {@code exec resume} y {@code exec fork}.
  *       Por defecto {@code 03-resume}.
  *   <li>{@code FAKE_CODEX_DELAY_MS}: pausa entre líneas. Por defecto 10.
+ *   <li>{@code FAKE_MCP_SERVER}: el servidor MCP de {@code -c mcp_servers.*} al que van las
+ *       llamadas de {@code FAKE_MCP_CALLS}. Por defecto {@code skynet_memoria}; {@code skynet} en
+ *       los turnos del chat (CV-E).
  *   <li>{@code FAKE_CODEX_HANG}: si el fixture no termina el turno, el proceso se queda esperando
  *       hasta que lo maten. {@code false} para terminar con código 143.
  *   <li>{@code FAKE_CODEX_STRUCTURED_OUTPUT}: con {@code --output-schema}, el JSON que devuelve el
@@ -117,8 +120,14 @@ public final class FakeCodex {
         Files.copy(resumed, sessionFile, StandardCopyOption.REPLACE_EXISTING);
       }
     }
-    // Las llamadas de FAKE_MCP_CALLS al servidor de memoria, antes de la sesión grabada.
-    McpScript.run(McpScript.fromCodexConfig(inv.config(), "skynet_memoria"), env, cwd, err);
+    // Las llamadas de FAKE_MCP_CALLS al servidor de memoria (o al de FAKE_MCP_SERVER: el de
+    // Skynet, «skynet», en los turnos del chat), antes de la sesión grabada.
+    McpScript.run(
+        McpScript.fromCodexConfig(
+            inv.config(), env.getOrDefault("FAKE_MCP_SERVER", "skynet_memoria")),
+        env,
+        cwd,
+        err);
     String fixture =
         inv.subcommand() == null
             ? env.getOrDefault("FAKE_CODEX_FIXTURE", DEFAULT_FIXTURE)
@@ -340,6 +349,8 @@ public final class FakeCodex {
           case "--sandbox", "-s" -> sandbox = args[++i];
           case "--config", "-c" -> config.add(args[++i]);
           case "--dangerously-bypass-approvals-and-sandbox", "--yolo" -> sandbox = "none";
+          // Fuera de un repositorio git (los turnos del chat): no cambia nada aquí.
+          case "--skip-git-repo-check" -> {}
           case "--" -> {
             for (i++; i < args.length; i++) {
               positional.add(args[i]);
