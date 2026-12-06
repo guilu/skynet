@@ -9,7 +9,7 @@ import { ErrorMessage } from '../ErrorMessage'
 import { safeLink } from '../run/artifacts'
 import { Button } from '../ui/Button'
 import { Pill } from '../ui/Pill'
-import { ACTION_CONFIRM, ACTION_QUESTION, DANGEROUS, DECIDE_KEY, modelName } from './chatContext'
+import { ACTION_CONFIRM, ACTION_QUESTION, answeredBy, DANGEROUS, DECIDE_KEY } from './chatContext'
 import { ChatRunCard } from './ChatRunCard'
 import {
   countLines,
@@ -188,7 +188,7 @@ function SkynyAnswer({
           </button>
         )}
         <span className="chat-meta">
-          {[modelName(model), formatClock(message.createdAt)].join(' · ')}
+          {[answeredBy(message, model), formatClock(message.createdAt)].join(' · ')}
         </span>
         {onFold && (
           <button type="button" className="chat-fold" onClick={onFold}>

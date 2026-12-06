@@ -330,6 +330,27 @@ export interface ChatMessage {
   body: string
   cards: ChatCard[]
   createdAt: string
+  /** En una respuesta de Skyny, con qué proveedor y modelo se contestó (CV-C). */
+  provider?: string | null
+  model?: string | null
+}
+
+/** Un proveedor con el que puede contestar Skyny y sus modelos (GET /api/chat/models, CV-C). */
+export interface ChatProvider {
+  id: string
+  name: string
+  /** Hay un runner del chat en línea que lo tiene. */
+  available: boolean
+  /** Su cuota está agotada: qué ventana y hasta cuándo. */
+  pause: { window: QuotaWindowKind | string; resetsAt: string | null } | null
+  defaultModel: string
+  models: { id: string; name: string }[]
+}
+
+/** Un proveedor y un modelo del chat. */
+export interface ChatChoice {
+  provider: string
+  model: string
 }
 
 export interface ChatThread {
@@ -2508,8 +2529,15 @@ export const api = {
   chatConversations: (limit = 20) =>
     request<ChatConversation[]>('GET', `/api/conversations?limit=${limit}`),
   chatThread: (id: string) => request<ChatThread>('GET', `/api/conversations/${id}`),
-  startChat: (message: string, context: { projectId?: string; workItemId?: string } = {}) =>
-    request<ChatThread>('POST', '/api/conversations', { message, ...context }),
+  startChat: (
+    message: string,
+    context: { projectId?: string; workItemId?: string } = {},
+    choice?: ChatChoice,
+  ) => request<ChatThread>('POST', '/api/conversations', { message, ...context, ...choice }),
+  chatModels: () => request<ChatProvider[]>('GET', '/api/chat/models'),
+  /** Cambia el proveedor o el modelo: vale desde el siguiente mensaje (CV-C). */
+  chooseChatModel: (id: string, choice: Partial<ChatChoice>) =>
+    request<ChatConversation>('PATCH', `/api/conversations/${id}`, choice),
   sendChat: (id: string, body: string) =>
     request<ChatPosted>('POST', `/api/conversations/${id}/messages`, { body }),
   stopChat: (id: string) => request<ChatConversation>('POST', `/api/conversations/${id}/stop`),

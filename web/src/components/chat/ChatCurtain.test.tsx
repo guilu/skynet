@@ -87,7 +87,12 @@ describe('La cortina del chat con Skyny', () => {
 
     expect(await screen.findByText(/no hay ningún runner que atienda el chat/)).toBeVisible()
     expect(posted(fetch, '/api/conversations')).toEqual([
-      { message: '¿En qué punto está este trabajo?', workItemId: WORK_ITEM },
+      {
+        message: '¿En qué punto está este trabajo?',
+        workItemId: WORK_ITEM,
+        provider: 'claude-code',
+        model: 'haiku',
+      },
     ])
     expect(screen.getByRole('dialog')).toHaveTextContent('¿Qué hay en marcha? · DEMO-4')
     expect(screen.getByText('Ningún runner me atiende ahora')).toBeVisible()
@@ -197,6 +202,69 @@ describe('La cortina del chat con Skyny', () => {
     expect(screen.getByRole('heading', { name: '¿En qué te ayudo?' })).toBeVisible()
     await waitFor(() => expect(localStorage.getItem('skynet.chat.conversation')).toBeNull())
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('elige el modelo: en la conversación, desde el siguiente mensaje; y lo recuerda', async () => {
+    localStorage.setItem('skynet.chat.conversation', ID)
+    const thread: ChatThread = {
+      conversation: conversation(),
+      messages: [
+        message(1, 'USER', '¿Qué hay en marcha?'),
+        { ...message(2, 'SKYNY', 'Nada.'), provider: 'claude-code', model: 'haiku' },
+      ],
+    }
+    const models = [
+      {
+        id: 'claude-code',
+        name: 'Claude Code',
+        available: true,
+        pause: null,
+        defaultModel: 'haiku',
+        models: [
+          { id: 'haiku', name: 'Haiku' },
+          { id: 'sonnet', name: 'Sonnet' },
+          { id: 'opus', name: 'Opus' },
+        ],
+      },
+    ]
+    const windows = {
+      runners: [
+        {
+          id: 'r1',
+          name: 'omarchy',
+          windows: [
+            { provider: 'claude-code', window: 'five_hour', usedFraction: 0.42, stale: false },
+            { provider: 'claude-code', window: 'seven_day', usedFraction: 0.18, stale: false },
+          ],
+        },
+      ],
+    }
+    const fetch = stub({
+      [`/api/conversations/${ID}`]: thread,
+      [`PATCH /api/conversations/${ID}`]: conversation({ model: 'opus' }),
+      '/api/chat/models': models,
+      '/api/usage/windows': windows,
+    })
+    renderAt('/', <ChatCurtain open onOpenChange={() => {}} />)
+
+    const picker = await screen.findByRole('button', { name: 'Modelo de Skyny' })
+    expect(picker).toHaveTextContent('Claude · Haiku')
+    fireEvent.pointerDown(picker, { button: 0, ctrlKey: false })
+    expect(await screen.findByText('5 h 42 % · semana 18 %')).toBeVisible()
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Opus' }))
+
+    await waitFor(() => expect(picker).toHaveTextContent('Claude · Opus'))
+    const patched = fetch.mock.calls
+      .filter(([, init]) => (init as RequestInit)?.method === 'PATCH')
+      .map(([, init]) => JSON.parse(String((init as RequestInit).body)))
+    expect(patched).toEqual([{ provider: 'claude-code', model: 'opus' }])
+    // La respuesta de antes sigue diciendo con qué se contestó.
+    expect(screen.getByText(/^Haiku · /)).toBeVisible()
+    // Las conversaciones nuevas empiezan con lo último elegido.
+    expect(JSON.parse(localStorage.getItem('skynet.chat.model')!)).toEqual({
+      provider: 'claude-code',
+      model: 'opus',
+    })
   })
 
   it('en el escritorio ancho pone a Skyny al lado, con el índice de las preguntas', async () => {

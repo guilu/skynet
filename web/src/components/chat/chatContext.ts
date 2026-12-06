@@ -1,3 +1,4 @@
+import { shortProvider } from '../usage/quotaFormat'
 import type {
   ChatAction,
   ChatActionKind,
@@ -61,9 +62,28 @@ export function suggestions(pathname: string): Suggestion[] {
 }
 
 /** «haiku» → «Haiku». */
-export function modelName(model: string | undefined): string {
+export function modelName(model: string | null | undefined): string {
   if (!model) return 'Haiku'
   return model.charAt(0).toUpperCase() + model.slice(1)
+}
+
+/** «Claude · Haiku», «Codex · gpt-5.5»: lo que dice el selector del modelo (CV-D). */
+export function choiceLabel(provider: string | null | undefined, model: string | null | undefined) {
+  return `${shortProvider(provider || 'claude-code')} · ${modelName(model)}`
+}
+
+/**
+ * Quién dio una respuesta: su modelo, y el proveedor si no es Claude. Las de antes de CV-C no lo
+ * guardan: entonces, el de la conversación.
+ */
+export function answeredBy(
+  message: { provider?: string | null; model?: string | null },
+  fallback?: string,
+): string {
+  if (!message.model) return modelName(fallback)
+  return message.provider && message.provider !== 'claude-code'
+    ? choiceLabel(message.provider, message.model)
+    : modelName(message.model)
 }
 
 /** Lo que acaba de pasar y Skyny celebra o lamenta un momento: una acción hecha o que falló. */

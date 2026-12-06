@@ -2,7 +2,14 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useLocation } from 'react-router'
-import { api, ApiError, type ChatAction, type ChatThread, type StoredEvent } from '../../api'
+import {
+  api,
+  ApiError,
+  type ChatAction,
+  type ChatChoice,
+  type ChatThread,
+  type StoredEvent,
+} from '../../api'
 import { formatDateTime } from '../../format'
 import { useMediaQuery } from '../../useMediaQuery'
 import { Companion } from '../companion/Companion'
@@ -14,6 +21,7 @@ import { Icon } from '../icons/Icon'
 import { takePendingAsk } from './ask'
 import { ChatIndex } from './ChatIndex'
 import { ChatMessages, type ChatFolds } from './ChatMessages'
+import { ModelPicker } from './ModelPicker'
 import { splitTurns } from './chatFormat'
 import { useTurnNav } from './useTurnNav'
 import {
@@ -25,7 +33,6 @@ import {
   failedTurn,
   hasActions,
   MOMENT_MS,
-  modelName,
   suggestions,
   type ChatMoment,
 } from './chatContext'
@@ -47,6 +54,28 @@ function writeLast(id: string | null) {
     else localStorage.removeItem(LAST_KEY)
   } catch {
     // Sin almacenamiento: la conversación dura lo que la pestaña.
+  }
+}
+
+/** El proveedor y el modelo con que empiezan las conversaciones nuevas: lo último elegido (CV-D). */
+const CHOICE_KEY = 'skynet.chat.model'
+
+const DEFAULT_CHOICE: ChatChoice = { provider: 'claude-code', model: 'haiku' }
+
+function readChoice(): ChatChoice {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? 'null') as ChatChoice | null
+    return saved?.provider && saved.model ? saved : DEFAULT_CHOICE
+  } catch {
+    return DEFAULT_CHOICE
+  }
+}
+
+function writeChoice(choice: ChatChoice) {
+  try {
+    localStorage.setItem(CHOICE_KEY, JSON.stringify(choice))
+  } catch {
+    // Sin almacenamiento: las nuevas vuelven a empezar con Haiku.
   }
 }
 
@@ -78,6 +107,7 @@ export function ChatCurtain({
   const [conversationId, setConversationId] = useState<string | null>(readLast)
   const [view, setView] = useState<'chat' | 'history'>('chat')
   const [text, setText] = useState('')
+  const [nextChoice, setNextChoice] = useState<ChatChoice>(readChoice)
   const input = useRef<HTMLTextAreaElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const threadBox = useRef<HTMLDivElement>(null)
@@ -159,7 +189,7 @@ export function ChatCurtain({
         await api.sendChat(activeId, message)
         return api.chatThread(activeId)
       }
-      return api.startChat(message, chatContext(pathname))
+      return api.startChat(message, chatContext(pathname), nextChoice)
     },
     onSuccess: (data) => {
       queryClient.setQueryData(['chat', data.conversation.id], data)
@@ -167,6 +197,20 @@ export function ChatCurtain({
       void queryClient.invalidateQueries({ queryKey: ['chat-conversations'] })
     },
   })
+  // Elegir modelo: en una conversación, vale desde su siguiente mensaje; siempre, para las nuevas.
+  const chooseModel = useMutation({
+    mutationFn: (choice: ChatChoice) => api.chooseChatModel(activeId!, choice),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<ChatThread | null>(['chat', updated.id], (t) =>
+        t ? { ...t, conversation: updated } : t,
+      )
+    },
+  })
+  const onChoose = (choice: ChatChoice) => {
+    setNextChoice(choice)
+    writeChoice(choice)
+    if (activeId) chooseModel.mutate(choice)
+  }
   const stop = useMutation({
     mutationFn: () => api.stopChat(activeId!),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['chat', activeId] }),
@@ -176,6 +220,10 @@ export function ChatCurtain({
   const messages = thread.data?.messages ?? []
   const pending = send.isPending ? (send.variables ?? null) : null
   const answering = conversation?.state === 'ANSWERING'
+  // Lo que dice la píldora: el de la conversación abierta, o el de la próxima nueva.
+  const choice: ChatChoice = conversation
+    ? { provider: conversation.provider, model: conversation.model }
+    : nextChoice
   const talking = view === 'chat' && (messages.length > 0 || pending != null)
   const side = wide && !mobile && talking
   const turns = splitTurns(messages)
@@ -406,7 +454,9 @@ export function ChatCurtain({
 
               {view === 'chat' && (
                 <>
-                  <ErrorMessage error={send.error ?? stop.error ?? thread.error} />
+                  <ErrorMessage
+                    error={send.error ?? stop.error ?? chooseModel.error ?? thread.error}
+                  />
                   <form className="curtain-prompt" onSubmit={onSubmit}>
                     <textarea
                       ref={input}
@@ -418,7 +468,11 @@ export function ChatCurtain({
                       onChange={(e) => setText(e.target.value)}
                       onKeyDown={onKeyDown}
                     />
-                    <span className="curtain-model">{modelName(conversation?.model)}</span>
+                    <ModelPicker
+                      value={choice}
+                      onChange={onChoose}
+                      disabled={send.isPending || chooseModel.isPending}
+                    />
                     {answering ? (
                       <button
                         type="button"
@@ -440,9 +494,7 @@ export function ChatCurtain({
                       </button>
                     )}
                   </form>
-                  <p className="curtain-meta">
-                    {modelName(conversation?.model)} · las conversaciones se guardan en Skynet
-                  </p>
+                  <p className="curtain-meta">Las conversaciones se guardan en Skynet</p>
                   {!talking && (
                     <ul className="curtain-suggest">
                       {suggestions(pathname).map((s) => (
