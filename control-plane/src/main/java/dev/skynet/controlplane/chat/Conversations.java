@@ -85,7 +85,10 @@ public class Conversations {
       Instant updatedAt,
       Instant archivedAt) {}
 
-  /** Un mensaje de una conversación. */
+  /**
+   * Un mensaje de una conversación. Una respuesta de Skyny dice con qué proveedor y modelo se
+   * contestó (CV-C); los demás mensajes los llevan a {@code null}.
+   */
   public record Message(
       UUID id,
       UUID conversationId,
@@ -93,7 +96,9 @@ public class Conversations {
       MessageAuthor author,
       String body,
       List<ChatCard> cards,
-      Instant createdAt) {}
+      Instant createdAt,
+      String provider,
+      String model) {}
 
   /** Una conversación con todos sus mensajes, en orden. */
   public record Thread(Conversation conversation, List<Message> messages) {}
@@ -230,9 +235,11 @@ public class Conversations {
     Conversation conversation = get(id);
     List<Message> messages =
         jdbc.sql(
-                "SELECT id, conversation_id, seq, author, body, CAST(cards AS text) AS cards,"
-                    + " created_at FROM conversation_message WHERE conversation_id = ?"
-                    + " ORDER BY seq")
+                "SELECT m.id, m.conversation_id, m.seq, m.author, m.body,"
+                    + " CAST(m.cards AS text) AS cards, m.created_at, t.provider, t.model"
+                    + " FROM conversation_message m"
+                    + " LEFT JOIN chat_turn t ON t.agent_run_id = m.agent_run_id"
+                    + " WHERE m.conversation_id = ? ORDER BY m.seq")
             .param(id)
             .query(this::message)
             .list();
@@ -392,7 +399,8 @@ public class Conversations {
             MessageAuthor.SKYNY,
             redactor.redact(text),
             proposals(finished),
-            now);
+            now,
+            finished.agentRunId());
     setState(finished.conversationId(), ConversationState.IDLE);
     return message;
   }
@@ -553,6 +561,17 @@ public class Conversations {
   /** Añade un mensaje al final de la conversación y lo anuncia. */
   private Message append(
       UUID conversationId, MessageAuthor author, String body, List<ChatCard> cards, Instant now) {
+    return append(conversationId, author, body, cards, now, null);
+  }
+
+  /** Añade un mensaje; {@code agentRunId} es el turno de Skyny que lo escribió, o {@code null}. */
+  private Message append(
+      UUID conversationId,
+      MessageAuthor author,
+      String body,
+      List<ChatCard> cards,
+      Instant now,
+      UUID agentRunId) {
     int seq =
         jdbc.sql(
                 "UPDATE conversation SET message_count = message_count + 1, updated_at = ?"
@@ -563,7 +582,7 @@ public class Conversations {
     UUID id = UUID.randomUUID();
     jdbc.sql(
             "INSERT INTO conversation_message (id, conversation_id, seq, author, body, cards,"
-                + " created_at) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?)")
+                + " created_at, agent_run_id) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?)")
         .params(
             id,
             conversationId,
@@ -571,7 +590,8 @@ public class Conversations {
             author.name(),
             body,
             json.writeValueAsString(cards),
-            Timestamp.from(now))
+            Timestamp.from(now),
+            agentRunId)
         .update();
     events.append(
         EventDraft.of(
@@ -589,7 +609,15 @@ public class Conversations {
                 "author",
                 author.name()),
             now));
-    return new Message(id, conversationId, seq, author, body, cards, now);
+    String[] turn =
+        agentRunId == null
+            ? new String[2]
+            : jdbc.sql("SELECT provider, model FROM chat_turn WHERE agent_run_id = ?")
+                .param(agentRunId)
+                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)})
+                .optional()
+                .orElse(new String[2]);
+    return new Message(id, conversationId, seq, author, body, cards, now, turn[0], turn[1]);
   }
 
   private void setState(UUID id, ConversationState state) {
@@ -665,7 +693,9 @@ public class Conversations {
         MessageAuthor.valueOf(rs.getString("author")),
         rs.getString("body"),
         json.readValue(rs.getString("cards"), new TypeReference<List<ChatCard>>() {}),
-        instant(rs, "created_at"));
+        instant(rs, "created_at"),
+        rs.getString("provider"),
+        rs.getString("model"));
   }
 
   private static Instant instant(ResultSet rs, String column) throws SQLException {

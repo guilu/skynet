@@ -168,9 +168,10 @@ public class ChatAgents {
     AgentRun turn = agentRuns.save(AgentRun.chatTurn(parent, provider, sessionId, LIMITS, now));
     Prompt saved = prompts.save(Prompt.of(turn.getId(), Prompt.ROLE_USER, prompt, now));
     jdbc.sql(
-            "INSERT INTO chat_turn (agent_run_id, conversation_id, message_id, purpose,"
-                + " created_at) VALUES (?, ?, ?, ?, ?)")
-        .params(turn.getId(), conversationId, messageId, purpose, Timestamp.from(now))
+            "INSERT INTO chat_turn (agent_run_id, conversation_id, message_id, purpose, provider,"
+                + " model, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .params(
+            turn.getId(), conversationId, messageId, purpose, provider, model, Timestamp.from(now))
         .update();
     ResumeFrom resume =
         parent == null

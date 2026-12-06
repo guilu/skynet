@@ -65,7 +65,7 @@ Una **conversación** (tabla `conversation`) tiene:
 | Estado             | `IDLE` (nadie contesta ni falta nada), `ANSWERING` (Skyny está contestando, desde CH-C) u `OFFLINE` (el último mensaje no tiene quien lo conteste).                                   |
 | Archivada          | Una conversación archivada sale de la lista y ya no admite mensajes, pero se sigue leyendo.                                                                                           |
 
-Sus **mensajes** (tabla `conversation_message`) van en orden (`seq`, desde 1). Cada uno tiene su autor (`USER` o `SKYNY`), su texto (hasta 8 000 caracteres) y sus tarjetas (`cards`: una ejecución, una entrada de memoria, una acción por confirmar). El texto pasa por la misma redacción de secretos que los eventos y la memoria.
+Sus **mensajes** (tabla `conversation_message`) van en orden (`seq`, desde 1). Cada uno tiene su autor (`USER` o `SKYNY`), su texto (hasta 8 000 caracteres), en las respuestas de Skyny el proveedor y el modelo con que se contestó (`provider`, `model`, del turno que la escribió: CV-C) y sus tarjetas (`cards`: una ejecución, una entrada de memoria, una acción por confirmar). El texto pasa por la misma redacción de secretos que los eventos y la memoria.
 
 Mientras Skyny contesta, no se puede escribir otro mensaje en la misma conversación: va uno cada vez.
 

@@ -154,10 +154,17 @@ export function scenarios({ api, timeoutMs = 120_000 }) {
           turns[1].payload.model === 'opus',
           `El segundo turno salió con ${turns[1].payload.model}`,
         )
+        const thread = await api.get(`/api/conversations/${ctx.conversationId}`)
+        const answers = thread.messages.filter((m) => m.author === 'SKYNY').map((m) => m.model)
+        check(
+          JSON.stringify(answers) === JSON.stringify(['sonnet', 'opus']),
+          `Las respuestas dicen ${answers.join(', ')}; se esperaba sonnet, opus`,
+        )
         return {
           turno: turns[1].aggregateId,
           modelo: turns[1].payload.model,
           continua: turns[1].payload.parentAgentRunId === turns[0].aggregateId,
+          respuestas: answers,
         }
       },
     },

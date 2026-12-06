@@ -408,6 +408,17 @@ class ChatTurnsIT extends IntegrationTest {
     JsonNode resume = only(runner.claim());
     assertThat(resume.path("type").asString()).isEqualTo("RESUME");
     assertThat(resume.path("start").path("model").asString()).isEqualTo("opus");
+    runner.answer(
+        resume.path("agentRunId").asString(), "6f1c1d1e-0000-4000-8000-000000000003", "Ahora.");
+
+    // Cada respuesta dice con qué se contestó, aunque luego se cambiara; la persona, nada.
+    JsonNode messages = get("/api/conversations/" + conversation).path("messages");
+    assertThat(
+            messages
+                .valueStream()
+                .map(m -> m.path("author").asString() + " " + m.path("model").asString()))
+        .containsExactly("USER ", "SKYNY sonnet", "USER ", "SKYNY opus");
+    assertThat(messages.get(1).path("provider").asString()).isEqualTo("claude-code");
   }
 
   @Test

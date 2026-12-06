@@ -44,7 +44,7 @@ function fakeApi({ runners = [runner(true)], models = catalog(), bug = null } = 
       aggregateId: `turno-${seq}`,
       payload: { conversationId: c.conversation.id, model, limits },
     })
-    c.messages.push({ author: 'SKYNY', body: 'Hecho.' })
+    c.messages.push({ author: 'SKYNY', body: 'Hecho.', model: c.conversation.model })
   }
   const api = {
     calls,
