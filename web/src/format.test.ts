@@ -465,6 +465,7 @@ describe('providerName', () => {
     expect(providerName('antigravity')).toBe('Antigravity CLI')
     expect(providerName('skyny-chat')).toBe('Chat con Skyny')
     expect(providerName('skyny-chat-codex')).toBe('Chat con Skyny (Codex)')
+    expect(providerName('skyny-chat-antigravity')).toBe('Chat con Skyny (Antigravity)')
     expect(providerName('gemini')).toBe('Gemini CLI (retirado)')
     expect(providerName('otro')).toBe('otro')
   })
