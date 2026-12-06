@@ -159,6 +159,57 @@ class ConversationsIT extends IntegrationTest {
     assertThat(Conversations.title(null, null)).isEqualTo("Conversación nueva");
   }
 
+  @Test
+  void theModelIsChosenPerConversationFromTheCatalog() {
+    // El catálogo: Claude Code con sus tres modelos; sin runner del chat, no disponible.
+    JsonNode catalog = get("/api/chat/models");
+    assertThat(catalog).hasSize(1);
+    JsonNode claude = catalog.get(0);
+    assertThat(claude.path("id").asString()).isEqualTo("claude-code");
+    assertThat(claude.path("name").asString()).isEqualTo("Claude Code");
+    assertThat(claude.path("available").asBoolean()).isFalse();
+    assertThat(claude.path("pause").isNull()).isTrue();
+    assertThat(claude.path("defaultModel").asString()).isEqualTo("haiku");
+    assertThat(claude.path("models").valueStream().map(m -> m.path("id").asString()))
+        .containsExactly("haiku", "sonnet", "opus");
+
+    JsonNode created =
+        post(
+                "/api/conversations",
+                Map.of("title", "Con Sonnet", "provider", "claude-code", "model", "sonnet"))
+            .path("conversation");
+    String id = created.path("id").asString();
+    assertThat(created.path("model").asString()).isEqualTo("sonnet");
+
+    // Se cambia desde el siguiente mensaje; lo que no llega se queda como estaba.
+    JsonNode updated = patch("/api/conversations/" + id, Map.of("model", "opus"));
+    assertThat(updated.path("provider").asString()).isEqualTo("claude-code");
+    assertThat(updated.path("model").asString()).isEqualTo("opus");
+    // Lo mismo otra vez no deja evento.
+    patch("/api/conversations/" + id, Map.of("provider", "claude-code", "model", "opus"));
+    assertThat(eventTypes(id))
+        .containsExactly("chat.conversation.created", "chat.conversation.updated");
+    Map<String, Object> payload =
+        jdbc.sql(
+                "SELECT CAST(payload AS text) FROM event WHERE aggregate_id = ?"
+                    + " AND event_type = 'chat.conversation.updated'")
+            .param(UUID.fromString(id))
+            .query((rs, n) -> Map.<String, Object>of("json", rs.getString(1)))
+            .single();
+    assertThat((String) payload.get("json"))
+        .contains("\"model\": \"opus\"")
+        .contains("\"previousModel\": \"sonnet\"");
+
+    // Fuera del catálogo, 400; archivada, 409.
+    assertStatus(() -> post("/api/conversations", Map.of("model", "gpt-5", "title", "x")), 400);
+    assertStatus(() -> post("/api/conversations", Map.of("provider", "gemini")), 400);
+    assertStatus(() -> patch("/api/conversations/" + id, Map.of("model", "claude-3")), 400);
+    post("/api/conversations/" + id + "/archive", Map.of());
+    assertStatus(() -> patch("/api/conversations/" + id, Map.of("model", "haiku")), 409);
+    assertThat(get("/api/conversations/" + id).path("conversation").path("model").asString())
+        .isEqualTo("opus");
+  }
+
   private String create(String title) {
     return post("/api/conversations", Map.of("title", title))
         .path("conversation")
@@ -188,6 +239,10 @@ class ConversationsIT extends IntegrationTest {
 
   private JsonNode post(String path, Object body) {
     return http.post().uri(path).body(body).retrieve().body(JsonNode.class);
+  }
+
+  private JsonNode patch(String path, Object body) {
+    return http.patch().uri(path).body(body).retrieve().body(JsonNode.class);
   }
 
   private JsonNode get(String path) {

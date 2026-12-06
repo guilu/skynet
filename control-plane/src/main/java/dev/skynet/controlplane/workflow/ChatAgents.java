@@ -8,7 +8,6 @@ import dev.skynet.protocol.runner.AgentLimits;
 import dev.skynet.protocol.runner.ChatTurn;
 import dev.skynet.protocol.runner.ResumeFrom;
 import dev.skynet.protocol.runner.StartAgent;
-import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,9 +33,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ChatAgents {
 
-  /** Lo que puede gastar un turno: de sobra para consultar y proponer. */
-  public static final AgentLimits LIMITS =
-      new AgentLimits(30, new BigDecimal("0.50"), Duration.ofMinutes(5));
+  /**
+   * Lo que puede durar un turno: de sobra para consultar y proponer. Sin tope en dólares (CV-C):
+   * los proveedores van con la suscripción de la cuenta y lo que cuenta es su cuota, no un coste.
+   */
+  public static final AgentLimits LIMITS = new AgentLimits(30, null, Duration.ofMinutes(5));
 
   /** Sus herramientas: las del MCP de Skynet, y nada más. */
   public static final List<String> ALLOWED_TOOLS = List.of("mcp__skynet");
@@ -72,11 +73,14 @@ public class ChatAgents {
     this.time = time;
   }
 
-  /** El último turno de la conversación que terminó bien con su sesión, si lo hay. */
+  /**
+   * El último turno de la conversación que terminó bien con su sesión, si lo hay y es de {@code
+   * provider}: la sesión de un CLI no la continúa otro.
+   */
   @Transactional(readOnly = true)
-  public Optional<Previous> previous(UUID conversationId) {
+  public Optional<Previous> previous(UUID conversationId, String provider) {
     return jdbc.sql(
-            "SELECT a.id, a.runner_id, a.provider_session_id FROM chat_turn t"
+            "SELECT a.id, a.runner_id, a.provider_session_id, a.provider FROM chat_turn t"
                 + " JOIN agent_run a ON a.id = t.agent_run_id WHERE t.conversation_id = ?"
                 + " AND t.purpose = 'answer'"
                 + " AND a.status = 'COMPLETED' AND a.provider_session_id IS NOT NULL"
@@ -84,14 +88,21 @@ public class ChatAgents {
         .param(conversationId)
         .query(
             (rs, n) ->
-                new Previous(
-                    rs.getObject("id", UUID.class),
-                    rs.getObject("runner_id", UUID.class),
-                    rs.getString("provider_session_id")))
+                new Row(
+                    new Previous(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("runner_id", UUID.class),
+                        rs.getString("provider_session_id")),
+                    rs.getString("provider")))
         .optional()
+        // El último turno manda: si era de otro proveedor, se empieza sesión nueva.
+        .filter(r -> r.provider().equals(provider))
+        .map(Row::previous)
         // Solo una sesión con un id que se pueda continuar (como «Continuar» de un agente).
         .filter(p -> isUuid(p.sessionId()));
   }
+
+  private record Row(Previous previous, String provider) {}
 
   private static boolean isUuid(String value) {
     try {
@@ -123,8 +134,13 @@ public class ChatAgents {
    */
   @Transactional
   public UUID queue(
-      UUID conversationId, UUID messageId, String model, String prompt, Previous previous) {
-    return queue(conversationId, messageId, model, prompt, previous, PURPOSE_ANSWER);
+      UUID conversationId,
+      UUID messageId,
+      String provider,
+      String model,
+      String prompt,
+      Previous previous) {
+    return queue(conversationId, messageId, provider, model, prompt, previous, PURPOSE_ANSWER);
   }
 
   /**
@@ -132,13 +148,15 @@ public class ChatAgents {
    * (CH-F): una sesión nueva, con lo hablado en el prompt, que no continúa ningún turno.
    */
   @Transactional
-  public UUID queueSummary(UUID conversationId, UUID lastMessageId, String model, String prompt) {
-    return queue(conversationId, lastMessageId, model, prompt, null, PURPOSE_SUMMARY);
+  public UUID queueSummary(
+      UUID conversationId, UUID lastMessageId, String provider, String model, String prompt) {
+    return queue(conversationId, lastMessageId, provider, model, prompt, null, PURPOSE_SUMMARY);
   }
 
   private UUID queue(
       UUID conversationId,
       UUID messageId,
+      String provider,
       String model,
       String prompt,
       Previous previous,
@@ -147,9 +165,7 @@ public class ChatAgents {
     AgentRun parent =
         previous == null ? null : agentRuns.findById(previous.agentRunId()).orElse(null);
     UUID sessionId = parent == null ? UUID.randomUUID() : UUID.fromString(previous.sessionId());
-    AgentRun turn =
-        agentRuns.save(
-            AgentRun.chatTurn(parent, AgentRun.PROVIDER_CLAUDE_CODE, sessionId, LIMITS, now));
+    AgentRun turn = agentRuns.save(AgentRun.chatTurn(parent, provider, sessionId, LIMITS, now));
     Prompt saved = prompts.save(Prompt.of(turn.getId(), Prompt.ROLE_USER, prompt, now));
     jdbc.sql(
             "INSERT INTO chat_turn (agent_run_id, conversation_id, message_id, purpose,"
@@ -174,10 +190,7 @@ public class ChatAgents {
     spawned.put("model", model);
     spawned.put(
         "limits",
-        Map.of(
-            "maxTurns", LIMITS.maxTurns(),
-            "maxBudgetUsd", LIMITS.maxBudgetUsd(),
-            "timeoutMinutes", LIMITS.timeout().toMinutes()));
+        Map.of("maxTurns", LIMITS.maxTurns(), "timeoutMinutes", LIMITS.timeout().toMinutes()));
     if (parent != null) {
       spawned.put("parentAgentRunId", parent.getId());
     }
