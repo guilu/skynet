@@ -80,7 +80,10 @@ public final class TestAgents {
             "FAKE_AGY_DELAY_MS",
             "FAKE_AGY_HANG",
             "FAKE_AGY_STRUCTURED_OUTPUT",
-            "FAKE_AGY_HOME"),
+            "FAKE_AGY_HOME",
+            "FAKE_MCP_CALLS",
+            "FAKE_MCP_LOG",
+            "FAKE_MCP_SERVER"),
         ModelPrices.defaults());
   }
 

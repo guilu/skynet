@@ -164,7 +164,8 @@ class ConversationsIT extends IntegrationTest {
     // El catálogo: Claude Code con sus tres modelos y Codex (CV-E) con el de su configuración;
     // sin runner del chat, no disponibles.
     JsonNode catalog = get("/api/chat/models");
-    assertThat(catalog).hasSize(2);
+    assertThat(catalog).hasSize(3);
+    assertThat(catalog.get(2).path("id").asString()).isEqualTo("antigravity");
     assertThat(catalog.get(1).path("id").asString()).isEqualTo("codex");
     assertThat(catalog.get(1).path("models").toString())
         .isEqualTo("[{\"id\":\"default\",\"name\":\"Por defecto\"}]");

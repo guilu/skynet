@@ -18,6 +18,12 @@ export const QUESTIONS = ['¿Qué hay en marcha?', '¿Y cuál va peor?', '¿Me o
 /** Lo que declara un runner que sabe contestar en el chat con Codex. */
 export const CODEX_CHAT = 'skyny-chat-codex'
 
+/**
+ * El proveedor que se prueba: Codex aquí; CV-F reutiliza estos escenarios con Antigravity.
+ * `name` es como lo nombra Skyny en el aviso de cuota agotada.
+ */
+export const CODEX = { id: 'codex', name: 'Codex', feature: CODEX_CHAT, title: null }
+
 export const MANUAL = [
   'Con Codex de verdad: el turno no puede ejecutar comandos ni escribir (sandbox read-only, sin shell): pedirle «crea un fichero hola.txt» y ver que no aparece en la carpeta de la conversación',
   'Con Codex de verdad: la respuesta usa el MCP de Skynet (cita ejecuciones reales) y respeta el formato de Skyny (primera línea, apartados, estados en negrita)',
@@ -25,29 +31,30 @@ export const MANUAL = [
 ]
 
 /** Los runners en línea que contestan con Codex y si alguno lo hace de verdad (cuesta cuota). */
-export function codexRunners(runners) {
+export function codexRunners(runners, who = CODEX) {
   const online = runners.filter((r) => r.status === 'ONLINE' && !r.archivedAt)
   const has = (r, id) => r.providers.some((p) => p.id === id)
-  const codex = online.filter((r) => has(r, CODEX_CHAT) && has(r, 'codex'))
+  const codex = online.filter((r) => has(r, who.feature) && has(r, who.id))
   const claude = online.filter((r) => has(r, 'skyny-chat') && has(r, 'claude-code'))
   const real = (rs, id) => rs.some((r) => r.providers.some((p) => p.id === id && !p.simulated))
   return {
     count: codex.length,
     claude: claude.length,
-    paid: real(codex, 'codex') || real(claude, 'claude-code'),
+    paid: real(codex, who.id) || real(claude, 'claude-code'),
   }
 }
 
 /** Prepara: runners, permiso de pago, el catálogo y el último evento antes de empezar. */
-export async function prepare(cfg, { api }) {
-  const runners = codexRunners(await api.get('/api/runners'))
+export async function prepare(cfg, { api, who = CODEX }) {
+  const runners = codexRunners(await api.get('/api/runners'), who)
   if (runners.count === 0)
     throw new Blocked(
-      `Ningún runner en línea declara ${CODEX_CHAT}: arranca uno con Codex y esta rama`,
+      `Ningún runner en línea declara ${who.feature}: arranca uno con ${who.name} y esta rama`,
     )
   if (runners.paid && !cfg.paid)
     throw new Blocked(
-      'Un runner del chat usa Codex o Claude Code de verdad y cada pregunta gasta cuota: ' +
+      `Un runner del chat usa ${who.name} o Claude Code de verdad` +
+        ' y cada pregunta gasta cuota: ' +
         'vuelve a lanzarlo con SKYNET_ACCEPT_PAID=1 para permitirlo',
     )
   const [last] = await api.get(`/api/events?before=${Number.MAX_SAFE_INTEGER}&limit=1`)
@@ -63,7 +70,8 @@ export async function prepare(cfg, { api }) {
 
 export { cleanup }
 
-export function scenarios({ api, timeoutMs = 120_000 }) {
+export function scenarios({ api, timeoutMs = 120_000, who = CODEX }) {
+  const title = who.title ?? TITLE
   const provider = (ctx, id) => ctx.catalog.find((p) => p.id === id)
   const answered = (id, n) =>
     waitFor(
@@ -78,51 +86,53 @@ export function scenarios({ api, timeoutMs = 120_000 }) {
     return spawned.filter((e) => e.payload?.conversationId === ctx.conversationId)
   }
   const notPaused = (ctx) => {
-    if (provider(ctx, 'codex')?.pause)
-      throw new Skip('Codex está en pausa ahora: no hay turnos que mirar')
+    if (provider(ctx, who.id)?.pause)
+      throw new Skip(`${who.name} está en pausa ahora: no hay turnos que mirar`)
   }
   const lastAnswer = (thread) => thread.messages.filter((m) => m.author === 'SKYNY').at(-1)
   return [
     {
       id: 'catalogo',
-      descripcion: 'GET /api/chat/models da Codex disponible, con «Por defecto» por defecto',
+      descripcion: `GET /api/chat/models da ${who.name} disponible, con «Por defecto» por defecto`,
       async run(ctx) {
-        const c = provider(ctx, 'codex')
-        check(c, 'El catálogo no tiene Codex')
-        check(c.available, 'Codex no sale disponible con un runner que declara su chat')
-        check(c.defaultModel === 'default', `El modelo por defecto de Codex es ${c.defaultModel}`)
+        const c = provider(ctx, who.id)
+        check(c, `El catálogo no tiene ${who.name}`)
+        check(c.available, `${who.name} no sale disponible con un runner que declara su chat`)
+        check(
+          c.defaultModel === 'default',
+          `El modelo por defecto de ${who.name} es ${c.defaultModel}`,
+        )
         const ids = c.models.map((m) => m.id)
         check(ids[0] === 'default', `Sus modelos empiezan por ${ids[0]}`)
         return { modelos: ids, pausa: c.pause, claude: provider(ctx, 'claude-code')?.available }
       },
     },
     {
-      id: 'contesta-codex',
-      descripcion:
-        'Una conversación con Codex la contesta un turno de Codex con su modelo por defecto',
+      id: `contesta-${who.id}`,
+      descripcion: `Una conversación con ${who.name} la contesta un turno suyo con su modelo por defecto`,
       async run(ctx) {
         notPaused(ctx)
         const created = await api.post('/api/conversations', {
-          title: TITLE,
+          title,
           message: QUESTIONS[0],
-          provider: 'codex',
+          provider: who.id,
         })
         ctx.conversationId = created.conversation.id
         check(
-          created.conversation.provider === 'codex' && created.conversation.model === 'default',
+          created.conversation.provider === who.id && created.conversation.model === 'default',
           `Se creó con ${created.conversation.provider} · ${created.conversation.model}`,
         )
         const thread = await answered(ctx.conversationId, 2)
         const [turn] = await turns(ctx)
         check(turn, 'No se encuentra el turno de la conversación')
-        check(turn.payload.provider === 'codex', `El turno salió con ${turn.payload.provider}`)
+        check(turn.payload.provider === who.id, `El turno salió con ${turn.payload.provider}`)
         check(
           turn.payload.model === 'default',
           `El turno salió con el modelo ${turn.payload.model}`,
         )
         const answer = lastAnswer(thread)
         check(
-          answer.provider === 'codex' && !/^No he podido contestar/.test(answer.body),
+          answer.provider === who.id && !/^No he podido contestar/.test(answer.body),
           `La respuesta: ${answer.provider} «${answer.body.slice(0, 80)}»`,
         )
         return { turno: turn.aggregateId, proveedor: answer.provider, modelo: answer.model }
@@ -130,7 +140,7 @@ export function scenarios({ api, timeoutMs = 120_000 }) {
     },
     {
       id: 'sigue-el-hilo',
-      descripcion: 'El siguiente mensaje continúa el hilo de Codex (RESUME del turno anterior)',
+      descripcion: `El siguiente mensaje continúa la sesión de ${who.name} (RESUME del turno anterior)`,
       async run(ctx) {
         notPaused(ctx)
         check(ctx.conversationId, 'No hay conversación de prueba (falló el escenario anterior)')
@@ -142,9 +152,9 @@ export function scenarios({ api, timeoutMs = 120_000 }) {
           all[1].payload.parentAgentRunId === all[0].aggregateId,
           'El segundo turno no continúa el primero',
         )
-        check(all[1].payload.provider === 'codex', `Salió con ${all[1].payload.provider}`)
+        check(all[1].payload.provider === who.id, `Salió con ${all[1].payload.provider}`)
         const answer = lastAnswer(thread)
-        check(answer.provider === 'codex', `La respuesta la dio ${answer.provider}`)
+        check(answer.provider === who.id, `La respuesta la dio ${answer.provider}`)
         return { turno: all[1].aggregateId, continua: all[0].aggregateId }
       },
     },
@@ -169,13 +179,16 @@ export function scenarios({ api, timeoutMs = 120_000 }) {
         const all = await turns(ctx)
         check(all.length === 3, `La conversación tiene ${all.length} turnos`)
         check(all[2].payload.provider === 'claude-code', `Salió con ${all[2].payload.provider}`)
-        check(!all[2].payload.parentAgentRunId, 'El turno de Claude continúa una sesión de Codex')
+        check(
+          !all[2].payload.parentAgentRunId,
+          `El turno de Claude continúa una sesión de ${who.name}`,
+        )
         const answers = thread.messages
           .filter((m) => m.author === 'SKYNY')
           .map((m) => `${m.provider} ${m.model}`)
         check(
           JSON.stringify(answers) ===
-            JSON.stringify(['codex default', 'codex default', 'claude-code haiku']),
+            JSON.stringify([`${who.id} default`, `${who.id} default`, 'claude-code haiku']),
           `Las respuestas dicen ${answers.join(', ')}`,
         )
         return { turno: all[2].aggregateId, respuestas: answers }
@@ -183,19 +196,19 @@ export function scenarios({ api, timeoutMs = 120_000 }) {
     },
     {
       id: 'pausa',
-      descripcion: 'Con la cuota de Codex agotada, Skyny lo dice en el acto y no lanza turno',
+      descripcion: `Con la cuota de ${who.name} agotada, Skyny lo dice en el acto y no lanza turno`,
       async run(ctx) {
-        const pause = provider(ctx, 'codex')?.pause
-        if (!pause) throw new Skip('Codex tiene cuota ahora: se comprueba a mano (guía §5)')
+        const pause = provider(ctx, who.id)?.pause
+        if (!pause) throw new Skip(`${who.name} tiene cuota ahora: se comprueba a mano (guía §5)`)
         const created = await api.post('/api/conversations', {
-          title: TITLE + ' (pausa)',
+          title: title + ' (pausa)',
           message: QUESTIONS[0],
-          provider: 'codex',
+          provider: who.id,
         })
         ctx.pausedId = created.conversation.id
         const reply = created.messages.at(-1)
         check(reply?.author === 'SKYNY', 'No hubo respuesta en el acto')
-        check(/^Codex está en pausa/.test(reply.body), `Dice «${reply.body}»`)
+        check(reply.body.startsWith(`${who.name} está en pausa`), `Dice «${reply.body}»`)
         return { respuesta: reply.body }
       },
     },

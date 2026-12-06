@@ -101,7 +101,8 @@ class AgentChatTest {
             journal,
             new ProcessSupervisor(),
             new WorkspaceManager(dir.resolve("workspaces")),
-            ProviderRegistry.of(TestAgents.fakeClaude(env), TestAgents.fakeCodex()),
+            ProviderRegistry.of(
+                TestAgents.fakeClaude(env), TestAgents.fakeCodex(), TestAgents.fakeAgy()),
             env,
             dir.resolve("logs"),
             Duration.ofSeconds(2),
@@ -211,6 +212,55 @@ class AgentChatTest {
     assertThat(issued).containsExactly(first, second);
   }
 
+  @Test
+  void withAntigravityTheMcpGoesInTheWorkspaceConfigAndTheNextResumesItsConversation()
+      throws Exception {
+    Path log = dir.resolve("mcp-agy.log");
+    UUID conversation = UUID.randomUUID();
+    UUID first = UUID.randomUUID();
+    executor(
+            Map.of(
+                "FAKE_MCP_CALLS",
+                "[{\"tool\": \"estado\", \"arguments\": {}}]",
+                "FAKE_MCP_LOG",
+                log.toString(),
+                "FAKE_MCP_SERVER",
+                ChatSessions.SERVER),
+            this::issue)
+        .start(turn("antigravity", null, first, conversation, UUID.randomUUID(), null));
+
+    assertThat(awaitExit(first).payload()).containsEntry("exitCode", 0);
+    assertThat(requests).containsExactly("/api/dashboard Bearer " + TOKEN);
+    List<JsonNode> responses = Files.readAllLines(log).stream().map(JSON::readTree).toList();
+    assertThat(responses.getLast().path("result").path("isError").asBoolean(true)).isFalse();
+    // El servidor va en .agents/mcp_config.json de la carpeta, con la ruta del token, sin el token.
+    Path config =
+        dir.resolve("chat").resolve(conversation.toString()).resolve(".agents/mcp_config.json");
+    assertThat(Files.readString(config))
+        .contains("\"" + ChatSessions.SERVER + "\"")
+        .contains("skynet-mcp")
+        .contains(first + ".memory-token")
+        .doesNotContain(TOKEN);
+    assertThat(dir.resolve("logs").resolve(first + ".memory-token")).doesNotExist();
+    String session = threadOf(first);
+    assertThat(session).isNotBlank();
+
+    UUID second = UUID.randomUUID();
+    executor.start(
+        turn(
+            "antigravity",
+            null,
+            second,
+            conversation,
+            UUID.randomUUID(),
+            new ResumeFrom(session, false, "chat", "chat")));
+    assertThat(awaitExit(second).payload()).containsEntry("exitCode", 0);
+    assertThat(threadOf(second)).isEqualTo(session);
+    // El de ahora apunta al token del segundo turno.
+    assertThat(Files.readString(config)).contains(second + ".memory-token");
+    assertThat(issued).containsExactly(first, second);
+  }
+
   /** La sesión de Codex que contó el turno ({@code thread.started}). */
   private String threadOf(UUID agentRunId) {
     return journal.pending(1000).stream()
@@ -292,6 +342,7 @@ class AgentChatTest {
         List.of(
             "FAKE_CLAUDE_FIXTURE",
             "FAKE_CODEX_FIXTURE",
+            "FAKE_AGY_FIXTURE",
             "FAKE_MCP_CALLS",
             "FAKE_MCP_LOG",
             "FAKE_MCP_SERVER"),

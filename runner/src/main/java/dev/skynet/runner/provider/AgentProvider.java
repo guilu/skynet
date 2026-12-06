@@ -39,6 +39,13 @@ public interface AgentProvider {
   }
 
   /**
+   * Antes de lanzar un turno del chat con Skyny en {@code folder}: deja allí lo que el CLI necesite
+   * para encontrar el servidor MCP de Skynet si no se le puede pasar por la línea de comandos. Por
+   * defecto, nada.
+   */
+  default void prepareChat(Path folder, MemoryBridge skynet) throws IOException {}
+
+  /**
    * Línea de comandos con el servidor MCP de memoria de la invocación, o sin él con {@code memory}
    * nulo. Los proveedores que no lo admiten lo ignoran.
    */

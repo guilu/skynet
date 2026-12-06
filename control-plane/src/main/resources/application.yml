@@ -55,6 +55,8 @@ skynet:
     # Modelos de Codex que ofrece el chat con Skyny además de «Por defecto» (CV-E), separados por
     # comas. Compruébalos con /model en `codex`: dependen del plan y cambian a menudo.
     codex-models: ${SKYNET_CHAT_CODEX_MODELS:}
+    # Lo mismo con Antigravity (CV-F): los ids de `agy models`, p. ej. gemini-3.1-pro-high.
+    antigravity-models: ${SKYNET_CHAT_ANTIGRAVITY_MODELS:}
   workspaces:
     # Tiempo desde que termina lo último que trabajó en un worktree hasta que se elimina en su
     # runner. La rama se conserva.

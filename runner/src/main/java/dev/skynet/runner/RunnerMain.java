@@ -160,9 +160,9 @@ public final class RunnerMain {
 
   /**
    * Los proveedores que declara el runner: los disponibles y, por cada uno con el que sabe
-   * contestar en el chat con Skyny (Claude Code desde CH-C, Codex desde CV-E), su {@link
-   * ChatTurn#feature}, salvo con {@code SKYNET_RUNNER_CHAT=false}. Sin versión: es el mismo CLI. Si
-   * el CLI es un simulador, su chat también lo es.
+   * contestar en el chat con Skyny (Claude Code desde CH-C, Codex desde CV-E, Antigravity desde
+   * CV-F), su {@link ChatTurn#feature}, salvo con {@code SKYNET_RUNNER_CHAT=false}. Sin versión: es
+   * el mismo CLI. Si el CLI es un simulador, su chat también lo es.
    */
   static List<ProviderInfo> declared(ProviderRegistry providers, Map<String, String> env) {
     List<ProviderInfo> declared = new ArrayList<>(providers.available());
@@ -184,7 +184,8 @@ public final class RunnerMain {
 
   /** Los proveedores con los que el runner sabe contestar en el chat. */
   static final List<AgentProviderKind> CHAT_PROVIDERS =
-      List.of(AgentProviderKind.CLAUDE_CODE, AgentProviderKind.CODEX);
+      List.of(
+          AgentProviderKind.CLAUDE_CODE, AgentProviderKind.CODEX, AgentProviderKind.ANTIGRAVITY);
 
   /**
    * Las cuotas que se pueden consultar sin ejecutar nada: Codex ({@code app-server}) si el runner
