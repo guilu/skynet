@@ -183,16 +183,16 @@ Cada conversación contesta con un proveedor y un modelo (CV-C), que se eligen a
 ]
 ```
 
-- **Proveedores:** Claude Code, con los alias `haiku`, `sonnet` y `opus` (el CLI los resuelve al último modelo de cada familia). Codex llega con CV-E y Antigravity con CV-F.
-- **`available`:** si hay un runner del chat en línea.
+- **Proveedores:** Claude Code, con los alias `haiku`, `sonnet` y `opus` (el CLI los resuelve al último modelo de cada familia), y Codex (CV-E), con `default` («Por defecto»: sin `--model`, el CLI usa el de su `~/.codex/config.toml`) y los modelos de `skynet.chat.codex-models` (`SKYNET_CHAT_CODEX_MODELS`, separados por comas; vacío por defecto, porque sus nombres cambian a menudo y dependen del plan: compruébalos con `/model` en `codex`). Antigravity llegará con CV-F.
+- **`available`:** si hay un runner en línea que sabe contestar en el chat con ese proveedor.
 - **`pause`:** si la cuota del proveedor está agotada en todos sus runners, cuál (`window`: `five_hour`, `seven_day`) y hasta cuándo (`resetsAt`). La da la misma lógica que «Continuar tras la cuota» (CQ-A): con ese ajuste apagado, no se mira.
 - **Cuota agotada:** si la persona escribe con el proveedor en pausa, no se encola ningún turno (esperar horas no sirve en un chat): Skyny contesta en el acto «Claude Code está en pausa hasta las 18:40 (ventana de 5 h): se ha gastado su cuota. Elige otro modelo o proveedor…» y la conversación sigue en `IDLE`. El resumen a la memoria espera a que haya cuota.
 
 ## El turno de Skyny
 
-Cada mensaje de la persona lo contesta un agente de Claude Code en un runner (CH-C). Es una invocación en `agent_run`, como las de los workflows (la cuota, el coste, la auditoría y la cancelación de siempre), pero con `role = 'chat'` y **sin fase, ejecución ni repositorio**. La tabla `chat_turn` dice de qué conversación es cada turno y a qué mensaje contesta.
+Cada mensaje de la persona lo contesta un agente de Claude Code o de Codex (CV-E), según la conversación, en un runner (CH-C). Es una invocación en `agent_run`, como las de los workflows (la cuota, el coste, la auditoría y la cancelación de siempre), pero con `role = 'chat'` y **sin fase, ejecución ni repositorio**. La tabla `chat_turn` dice de qué conversación es cada turno y a qué mensaje contesta.
 
-- **Quién lo ejecuta:** un runner en línea que tiene Claude Code y declara entre sus proveedores `skyny-chat` (`ChatTurn.RUNNER_FEATURE`). Un runner que no lo declara no recibe turnos. Sin ninguno, la conversación queda en `OFFLINE`.
+- **Quién lo ejecuta:** un runner en línea que tiene el proveedor de la conversación y declara su chat (`ChatTurn.feature`): `skyny-chat` con Claude Code (`ChatTurn.RUNNER_FEATURE`, desde CH-C) y `skyny-chat-codex` con Codex (CV-E). Un runner que no lo declara no recibe turnos de ese proveedor: así uno de antes de CV-E nunca recibe uno de Codex. Sin ninguno, la conversación queda en `OFFLINE`.
 - **Primer turno:** una sesión nueva. Su prompt dice quién es Skyny y qué puede hacer, qué hora es en España, el proyecto y el trabajo de la conversación, lo hablado hasta ahora (los últimos 20 mensajes, hasta 24 000 caracteres) y el mensaje.
 - **Cómo contesta** (CV-B, `SkynyPrompt.ROLE`): la primera línea responde en una frase; si hay más, apartados cortos (`###`) con listas, y una tabla cuando hay varias cosas con los mismos datos. Los estados van en negrita con una palabra fija (hecho, falló, cancelada, en marcha, esperando, pendiente) para que la cortina los pinte de color; lo que nombra va enlazado a su página (`/runs/<id>`, `/work-items/<id>`…) y las horas, en hora de España, sin segundos ni «UTC».
 - **Los siguientes:** continúan la sesión del último turno que terminó bien (`RESUME`), en su runner, solo con el mensaje nuevo (con el modelo de ahora, si se cambió). Si ese runner ya no está en línea, o el último turno era de otro proveedor, empieza una sesión nueva, con lo hablado.
@@ -206,11 +206,12 @@ Cada mensaje de la persona lo contesta un agente de Claude Code en un runner (CH
 
 ### En el runner
 
-- Un runner con Claude Code declara `skyny-chat` sin más; con `SKYNET_RUNNER_CHAT=false` no lo declara y no recibe turnos. En **Runners** sale como «Chat con Skyny», con la etiqueta de simulado si su Claude Code lo es.
+- Un runner con Claude Code declara `skyny-chat` sin más, y uno con Codex, `skyny-chat-codex`; con `SKYNET_RUNNER_CHAT=false` no declara ninguno y no recibe turnos. En **Runners** salen como «Chat con Skyny», con la etiqueta de simulado si su CLI lo es.
 - **Sin worktree:** cada conversación tiene su carpeta vacía y fija, `<SKYNET_RUNNER_HOME>/chat/<conversación>`, que nunca es un repositorio. Claude Code guarda la sesión por carpeta, así que el siguiente turno la reanuda allí con `--resume`.
 - **El MCP de Skynet:** el runner pide el token del turno, lo deja en `logs/<turno>.memory-token` (`0600`) y escribe `logs/<turno>.mcp.json` con el servidor `skynet` (`skynet-runner skynet-mcp --url … --token-file …`). El token nunca va en la línea de comandos ni en el prompt, y el fichero se borra al terminar. Sin token, el turno no arranca (`failure: start`): sin el MCP, Skyny no puede consultar nada.
 - **Sin artefactos ni evento de worktree:** la respuesta va a la conversación. El NDJSON del turno se queda en `logs/` como el de cualquier agente.
-- El entorno del agente: las variables básicas y las de Claude Code, ninguna de `SKYNET_AGENT_ENV`.
+- El entorno del agente: las variables básicas y las de su proveedor, ninguna de `SKYNET_AGENT_ENV`.
+- **Con Codex** (CV-E): `codex exec --json` en la misma carpeta, con `--sandbox read-only`, `--skip-git-repo-check` (la carpeta no es un repositorio) y `-c features.shell_tool=false` (sin shell: como con Claude Code, solo el MCP de Skynet). El MCP va en `-c mcp_servers.skynet.*` con sus herramientas aprobadas, igual que el de la memoria en los workflows. Codex guarda sus sesiones en `$CODEX_HOME/sessions` sin separarlas por carpeta; el siguiente turno sigue el hilo con `exec resume <hilo>`. Su cuota sale de la sesión, como en cualquier agente de Codex.
 
 ## Resumen a la memoria
 
