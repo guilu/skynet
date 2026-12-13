@@ -3,6 +3,7 @@ package dev.skynet.runner.provider.antigravity;
 import dev.skynet.protocol.AgentProviderKind;
 import dev.skynet.protocol.runner.ResumeFrom;
 import dev.skynet.protocol.runner.StartAgent;
+import dev.skynet.runner.memory.MemoryBridge;
 import dev.skynet.runner.provider.AgentEnvironment;
 import dev.skynet.runner.provider.AgentProvider;
 import dev.skynet.runner.provider.CliVersion;
@@ -17,6 +18,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Construye la invocación de {@code agy --output-format stream-json} (ver {@code
@@ -55,7 +60,9 @@ public class AntigravityProvider implements AgentProvider {
   @Override
   public List<String> command(StartAgent start, Path files) throws IOException {
     List<String> command = new ArrayList<>(List.of(executable, "--output-format", "stream-json"));
-    command.addAll(mode(start.permissionMode()));
+    // Un turno del chat (CV-F): sin terminal no puede pedir permiso para el MCP de Skynet, así que
+    // lo aprueba todo, siempre dentro del sandbox de agy y en la carpeta vacía de la conversación.
+    command.addAll(start.isChatTurn() ? CHAT : mode(start.permissionMode()));
     if (start.model() != null) {
       command.addAll(List.of("--model", start.model()));
     }
@@ -76,6 +83,29 @@ public class AntigravityProvider implements AgentProvider {
     command.add("--print=" + start.prompt());
     return command;
   }
+
+  /** Los permisos de un turno del chat. */
+  static final List<String> CHAT = List.of("--dangerously-skip-permissions", "--sandbox");
+
+  /**
+   * agy no acepta el servidor MCP por la línea de comandos: lo lee de {@code
+   * .agents/mcp_config.json} del workspace (comprobado con agy 1.5.25 en modo {@code --print}). En
+   * la carpeta del chat, que solo es suya, se reescribe en cada turno con el token de ese turno
+   * (solo la ruta de su fichero, nunca el token).
+   */
+  @Override
+  public void prepareChat(Path folder, MemoryBridge skynet) throws IOException {
+    ObjectNode config = JSON.createObjectNode();
+    ObjectNode server = config.putObject("mcpServers").putObject(skynet.server());
+    server.put("command", skynet.executable());
+    ArrayNode args = server.putArray("args");
+    skynet.args().forEach(args::add);
+    Path dir = folder.resolve(".agents");
+    Files.createDirectories(dir);
+    Files.writeString(dir.resolve("mcp_config.json"), JSON.writeValueAsString(config));
+  }
+
+  private static final ObjectMapper JSON = JsonMapper.builder().build();
 
   /**
    * Modo según el modo de permisos de la política. Sin terminal agy no puede pedir permiso, así que

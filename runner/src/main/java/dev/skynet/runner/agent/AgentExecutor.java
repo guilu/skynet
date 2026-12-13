@@ -526,6 +526,19 @@ public final class AgentExecutor implements AutoCloseable {
           id, failure(AgentFailure.START, "No se pudo pedir el token del chat: " + e.getMessage()));
       return;
     }
+    if (start.isChatTurn()) {
+      try {
+        provider.prepareChat(workspace.path(), bridge);
+      } catch (IOException e) {
+        deleteQuietly(memoryToken);
+        finish(
+            id,
+            failure(
+                AgentFailure.START,
+                "No se pudo preparar el MCP de Skynet del turno: " + e.getMessage()));
+        return;
+      }
+    }
     EventParser parser = provider.newParser(start);
     BigDecimal budget = start.limits().maxBudgetUsd();
     CostMeter cost = provider.newCostMeter(start);

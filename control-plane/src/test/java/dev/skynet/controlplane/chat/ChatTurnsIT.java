@@ -460,7 +460,7 @@ class ChatTurnsIT extends IntegrationTest {
                 new ProviderInfo(ChatTurn.feature("codex"), null)));
     JsonNode catalog = get("/api/chat/models");
     assertThat(catalog.valueStream().map(p -> p.path("id").asString() + " " + p.path("available")))
-        .containsExactly("claude-code true", "codex true");
+        .containsExactly("claude-code true", "codex true", "antigravity false");
     assertThat(catalog.get(1).path("defaultModel").asString()).isEqualTo("default");
 
     JsonNode created = post("/api/conversations", Map.of("message", "Hola", "provider", "codex"));

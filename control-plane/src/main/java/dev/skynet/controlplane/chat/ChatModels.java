@@ -19,8 +19,8 @@ import org.springframework.stereotype.Component;
  * de lo que se elige para una conversación.
  *
  * <p>Los proveedores van con la suscripción de la cuenta del runner: no hay límite en dólares, lo
- * que manda son las ventanas de 5 h y semanales de cada CLI. Codex contesta desde CV-E; Antigravity
- * (CV-F) se añadirá aquí cuando el runner sepa contestar con él.
+ * que manda son las ventanas de 5 h y semanales de cada CLI. Codex contesta desde CV-E y
+ * Antigravity desde CV-F.
  */
 @Component
 public class ChatModels {
@@ -75,21 +75,32 @@ public class ChatModels {
    * @param codexModels los modelos de Codex que se ofrecen además de «Por defecto», separados por
    *     comas ({@code skynet.chat.codex-models}): sus nombres cambian a menudo y dependen del plan,
    *     así que no van en el código. Se comprueban con {@code /model} en {@code codex}.
+   * @param agyModels lo mismo para Antigravity (CV-F, {@code skynet.chat.antigravity-models}): los
+   *     ids que da {@code agy models}.
    */
   ChatModels(
       RunnerDirectory runners,
       QuotaWaits quota,
-      @Value("${skynet.chat.codex-models:}") String codexModels) {
+      @Value("${skynet.chat.codex-models:}") String codexModels,
+      @Value("${skynet.chat.antigravity-models:}") String agyModels) {
     this.runners = runners;
     this.quota = quota;
-    List<Model> codex = new ArrayList<>(List.of(new Model(CLI_DEFAULT, "Por defecto")));
-    Arrays.stream(codexModels.split(","))
+    this.providers =
+        List.of(
+            CLAUDE,
+            new Known(AgentProviderKind.CODEX, CLI_DEFAULT, configured(codexModels)),
+            new Known(AgentProviderKind.ANTIGRAVITY, CLI_DEFAULT, configured(agyModels)));
+  }
+
+  /** «Por defecto» y los modelos de la configuración, separados por comas, sin repetir. */
+  private static List<Model> configured(String models) {
+    List<Model> list = new ArrayList<>(List.of(new Model(CLI_DEFAULT, "Por defecto")));
+    Arrays.stream(models == null ? new String[0] : models.split(","))
         .map(String::strip)
         .filter(m -> !m.isEmpty() && !m.equals(CLI_DEFAULT))
         .distinct()
-        .forEach(m -> codex.add(new Model(m, m)));
-    this.providers =
-        List.of(CLAUDE, new Known(AgentProviderKind.CODEX, CLI_DEFAULT, List.copyOf(codex)));
+        .forEach(m -> list.add(new Model(m, m)));
+    return List.copyOf(list);
   }
 
   /** El catálogo, con lo que hay ahora mismo. */

@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.skynet.protocol.runner.AgentLimits;
+import dev.skynet.protocol.runner.ChatTurn;
 import dev.skynet.protocol.runner.ResumeFrom;
 import dev.skynet.protocol.runner.StartAgent;
+import dev.skynet.runner.memory.MemoryBridge;
 import dev.skynet.runner.provider.ModelPrices;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,6 +24,39 @@ class AntigravityProviderTest {
 
   private final AntigravityProvider provider =
       new AntigravityProvider("agy", List.of("EXTRA"), ModelPrices.defaults());
+
+  @Test
+  void aChatTurnRunsInTheSandboxAndFindsTheSkynetMcpInItsWorkspace() throws Exception {
+    StartAgent chat =
+        StartAgent.chatTurn(
+            new ChatTurn(UUID.randomUUID()),
+            "antigravity",
+            UUID.randomUUID(),
+            "hola",
+            List.of("mcp__skynet"),
+            null,
+            AgentLimits.none(),
+            new ResumeFrom("c-1", false, ChatTurn.WORKSPACE, ChatTurn.WORKSPACE));
+    assertThat(provider.command(chat, dir.resolve("a")))
+        .containsExactly(
+            "agy",
+            "--output-format",
+            "stream-json",
+            "--dangerously-skip-permissions",
+            "--sandbox",
+            "--conversation",
+            "c-1",
+            "--print=hola");
+
+    provider.prepareChat(
+        dir,
+        new MemoryBridge(
+            "skynet", List.of("/r/bin/skynet-runner", "skynet-mcp", "--token-file", "/l/t")));
+    assertThat(Files.readString(dir.resolve(".agents/mcp_config.json")))
+        .isEqualTo(
+            "{\"mcpServers\":{\"skynet\":{\"command\":\"/r/bin/skynet-runner\","
+                + "\"args\":[\"skynet-mcp\",\"--token-file\",\"/l/t\"]}}}");
+  }
 
   @Test
   void aStartAcceptsEditsAndPassesThePromptWithEquals() throws Exception {

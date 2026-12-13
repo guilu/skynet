@@ -27,6 +27,9 @@ class RunnerMainTest {
     assertThat(RunnerMain.declared(ProviderRegistry.of(TestAgents.fakeCodex()), Map.of()))
         .extracting(ProviderInfo::id)
         .containsExactly("codex", "skyny-chat-codex");
+    assertThat(RunnerMain.declared(ProviderRegistry.of(TestAgents.fakeAgy()), Map.of()))
+        .extracting(ProviderInfo::id)
+        .containsExactly("antigravity", "skyny-chat-antigravity");
     assertThat(
             RunnerMain.declared(
                 ProviderRegistry.of(TestAgents.fakeCodex()), Map.of("SKYNET_RUNNER_CHAT", "false")))

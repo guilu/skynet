@@ -36,6 +36,9 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>{@code FAKE_AGY_JUDGE}, {@code FAKE_AGY_REFUTE} y {@code FAKE_AGY_GUIDE}: los testigos del
  *       juez (VA-B), del escéptico (VA-C) y de la guía de pruebas (VA-D), como los de fake-claude
  *       ({@link FakeJudge}, {@link FakeGuide}).
+ *   <li>{@code FAKE_MCP_CALLS}, {@code FAKE_MCP_LOG} y {@code FAKE_MCP_SERVER}: como en
+ *       fake-claude, con el servidor de {@code .agents/mcp_config.json} del directorio de trabajo,
+ *       que es donde agy lo busca (CV-F). Por defecto, {@code skynet}.
  *   <li>{@code FAKE_AGY_HOME}: si está definida, guarda cada conversación en {@code
  *       <dir>/conversations/<id>.jsonl}; {@code --conversation} falla si no la encuentra.
  * </ul>
@@ -95,6 +98,16 @@ public final class FakeAgy {
         inv.conversation() == null
             ? env.getOrDefault("FAKE_AGY_FIXTURE", DEFAULT_FIXTURE)
             : env.getOrDefault("FAKE_AGY_RESUME_FIXTURE", RESUME_FIXTURE);
+    // Las llamadas de FAKE_MCP_CALLS al servidor de FAKE_MCP_SERVER del workspace
+    // (.agents/mcp_config.json, como agy: el chat con Skyny de CV-F), antes de la sesión grabada.
+    Path mcpConfig = cwd.resolve(".agents").resolve("mcp_config.json");
+    if (Files.isRegularFile(mcpConfig)) {
+      McpScript.run(
+          McpScript.fromClaudeConfig(mcpConfig, env.getOrDefault("FAKE_MCP_SERVER", "skynet")),
+          env,
+          cwd,
+          err);
+    }
     long delayMs = Long.parseLong(env.getOrDefault("FAKE_AGY_DELAY_MS", "10"));
     String structured = null;
     if (inv.jsonSchema() != null) {
