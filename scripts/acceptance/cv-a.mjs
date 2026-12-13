@@ -274,6 +274,11 @@ export function browserApi(page, url) {
     get: async (path) => json('GET', path, await page.request.get(url + path)),
     post: async (path, data) =>
       json('POST', path, await page.request.post(url + path, { data, headers: await csrf() })),
+    patch: async (path, data) =>
+      json('PATCH', path, await page.request.patch(url + path, { data, headers: await csrf() })),
+    /** Solo el código de estado: para comprobar lo que la API rechaza. */
+    status: async (method, path, data) =>
+      (await page.request.fetch(url + path, { method, data, headers: await csrf() })).status(),
   }
 }
 
