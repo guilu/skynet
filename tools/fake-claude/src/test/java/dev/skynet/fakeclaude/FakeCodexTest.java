@@ -106,6 +106,9 @@ class FakeCodexTest {
               "gpt-5.5",
               "--sandbox",
               "read-only",
+              "--skip-git-repo-check",
+              "-c",
+              "features.shell_tool=false",
               "resume",
               "t1",
               "--",
@@ -119,6 +122,7 @@ class FakeCodexTest {
     assertThat(inv.subcommand()).isEqualTo("resume");
     assertThat(inv.sessionId()).isEqualTo("t1");
     assertThat(inv.prompt()).isEqualTo("-hola");
+    assertThat(inv.config()).containsExactly("features.shell_tool=false");
   }
 
   private record Result(int exitCode, List<JsonNode> lines, String out, String err) {}

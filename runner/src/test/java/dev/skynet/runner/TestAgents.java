@@ -64,7 +64,8 @@ public final class TestAgents {
             "FAKE_CODEX_HANG",
             "FAKE_CODEX_STRUCTURED_OUTPUT",
             "FAKE_MCP_CALLS",
-            "FAKE_MCP_LOG"),
+            "FAKE_MCP_LOG",
+            "FAKE_MCP_SERVER"),
         ModelPrices.defaults());
   }
 

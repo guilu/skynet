@@ -448,6 +448,69 @@ class ChatTurnsIT extends IntegrationTest {
     assertThat(only(runner.claim()).path("type").asString()).isEqualTo("START");
   }
 
+  @Test
+  void withCodexOnlyARunnerThatDeclaresItsChatAnswersWithTheModelOfItsConfig() {
+    Runner claude = chatRunner("claude");
+    Runner old = register("codex-viejo", List.of(new ProviderInfo("codex", "codex-cli 0.50.0")));
+    Runner codex =
+        register(
+            "codex",
+            List.of(
+                new ProviderInfo("codex", "codex-cli 0.50.0"),
+                new ProviderInfo(ChatTurn.feature("codex"), null)));
+    JsonNode catalog = get("/api/chat/models");
+    assertThat(catalog.valueStream().map(p -> p.path("id").asString() + " " + p.path("available")))
+        .containsExactly("claude-code true", "codex true");
+    assertThat(catalog.get(1).path("defaultModel").asString()).isEqualTo("default");
+
+    JsonNode created = post("/api/conversations", Map.of("message", "Hola", "provider", "codex"));
+    String conversation = created.path("conversation").path("id").asString();
+    assertThat(created.path("conversation").path("model").asString()).isEqualTo("default");
+    // Ni el runner que solo tiene Claude ni el de Codex de antes de CV-E reciben el turno.
+    assertThat(claude.claim()).isEmpty();
+    assertThat(old.claim()).isEmpty();
+    JsonNode start = only(codex.claim());
+    assertThat(start.path("start").path("provider").asString()).isEqualTo("codex");
+    // «Por defecto»: sin --model, el CLI usa el de su configuración.
+    assertThat(start.path("start").path("model").isNull()).isTrue();
+    String turn = start.path("agentRunId").asString();
+    codex.answer(turn, "0199a000-0000-7000-8000-000000000001", "Hola desde Codex.");
+
+    // El siguiente continúa su hilo en el mismo runner.
+    post("/api/conversations/" + conversation + "/messages", Map.of("body", "¿Y ahora?"));
+    JsonNode resume = only(codex.claim());
+    assertThat(resume.path("type").asString()).isEqualTo("RESUME");
+    assertThat(resume.path("start").path("resume").path("sessionId").asString())
+        .isEqualTo("0199a000-0000-7000-8000-000000000001");
+    codex.answer(
+        resume.path("agentRunId").asString(), "0199a000-0000-7000-8000-000000000001", "Sigo.");
+
+    // Volver a Claude empieza una sesión nueva en su runner, con lo hablado.
+    http.patch()
+        .uri("/api/conversations/" + conversation)
+        .body(Map.of("provider", "claude-code"))
+        .retrieve()
+        .toBodilessEntity();
+    post("/api/conversations/" + conversation + "/messages", Map.of("body", "¿Me oyes?"));
+    assertThat(codex.claim()).isEmpty();
+    JsonNode fresh = only(claude.claim());
+    assertThat(fresh.path("type").asString()).isEqualTo("START");
+    assertThat(fresh.path("start").path("model").asString()).isEqualTo("haiku");
+    assertThat(fresh.path("start").path("prompt").asString()).contains("Hola desde Codex.");
+    JsonNode messages = get("/api/conversations/" + conversation).path("messages");
+    assertThat(messages.get(1).path("provider").asString()).isEqualTo("codex");
+    assertThat(messages.get(1).path("model").asString()).isEqualTo("default");
+  }
+
+  @Test
+  void withoutACodexChatRunnerACodexConversationWaitsOffline() {
+    chatRunner("claude");
+    JsonNode created = post("/api/conversations", Map.of("message", "Hola", "provider", "codex"));
+    assertThat(created.path("conversation").path("state").asString()).isEqualTo("OFFLINE");
+    assertThat(get("/api/chat/models").get(1).path("available").asBoolean()).isFalse();
+    assertThat(count("SELECT count(*) FROM agent_run")).isZero();
+  }
+
   private Runner chatRunner(String name) {
     return register(
         name,

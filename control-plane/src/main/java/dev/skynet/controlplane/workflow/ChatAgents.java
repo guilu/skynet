@@ -48,6 +48,13 @@ public class ChatAgents {
   /** Un turno que resume la conversación para la memoria del proyecto (CH-F). */
   static final String PURPOSE_SUMMARY = "summary";
 
+  /**
+   * El modelo «Por defecto» de un CLI (CV-E): no se le pasa {@code --model} y usa el de su
+   * configuración (el de {@code ~/.codex/config.toml} en Codex). En {@code chat_turn} queda tal
+   * cual.
+   */
+  public static final String CLI_DEFAULT = "default";
+
   /** El turno anterior de una conversación, del que puede continuar el siguiente. */
   public record Previous(UUID agentRunId, UUID runnerId, String sessionId) {}
 
@@ -201,10 +208,11 @@ public class ChatAgents {
             turn.getId(),
             StartAgent.chatTurn(
                 new ChatTurn(conversationId),
+                provider,
                 sessionId,
                 prompt,
                 ALLOWED_TOOLS,
-                model,
+                CLI_DEFAULT.equals(model) ? null : model,
                 LIMITS,
                 resume),
             parent == null ? null : previous.runnerId()));

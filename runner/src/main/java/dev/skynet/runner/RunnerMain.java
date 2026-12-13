@@ -159,22 +159,32 @@ public final class RunnerMain {
   }
 
   /**
-   * Los proveedores que declara el runner: los disponibles y, si tiene Claude Code, el chat con
-   * Skyny ({@link ChatTurn#RUNNER_FEATURE}, CH-C), salvo con {@code SKYNET_RUNNER_CHAT=false}. Sin
-   * versión: es el mismo CLI. Si el de Claude Code es un simulador, el chat también lo es.
+   * Los proveedores que declara el runner: los disponibles y, por cada uno con el que sabe
+   * contestar en el chat con Skyny (Claude Code desde CH-C, Codex desde CV-E), su {@link
+   * ChatTurn#feature}, salvo con {@code SKYNET_RUNNER_CHAT=false}. Sin versión: es el mismo CLI. Si
+   * el CLI es un simulador, su chat también lo es.
    */
   static List<ProviderInfo> declared(ProviderRegistry providers, Map<String, String> env) {
     List<ProviderInfo> declared = new ArrayList<>(providers.available());
     boolean chat =
         !"false".equalsIgnoreCase(env.getOrDefault("SKYNET_RUNNER_CHAT", "true").strip());
-    declared.stream()
-        .filter(p -> AgentProviderKind.CLAUDE_CODE.id().equals(p.id()))
-        .findFirst()
-        .filter(p -> chat)
-        .ifPresent(
-            p -> declared.add(new ProviderInfo(ChatTurn.RUNNER_FEATURE, null, p.simulated())));
+    if (!chat) {
+      return declared;
+    }
+    for (AgentProviderKind kind : CHAT_PROVIDERS) {
+      declared.stream()
+          .filter(p -> kind.id().equals(p.id()))
+          .findFirst()
+          .ifPresent(
+              p ->
+                  declared.add(new ProviderInfo(ChatTurn.feature(kind.id()), null, p.simulated())));
+    }
     return declared;
   }
+
+  /** Los proveedores con los que el runner sabe contestar en el chat. */
+  static final List<AgentProviderKind> CHAT_PROVIDERS =
+      List.of(AgentProviderKind.CLAUDE_CODE, AgentProviderKind.CODEX);
 
   /**
    * Las cuotas que se pueden consultar sin ejecutar nada: Codex ({@code app-server}) si el runner

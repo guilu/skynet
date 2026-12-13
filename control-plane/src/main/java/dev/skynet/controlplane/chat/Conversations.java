@@ -337,8 +337,8 @@ public class Conversations {
     Optional<ChatAgents.Previous> previous =
         chats
             .previous(conversation.id(), conversation.provider())
-            .filter(p -> runners.chatAvailable(p.runnerId()));
-    if (previous.isEmpty() && !runners.chatAvailable()) {
+            .filter(p -> runners.chatAvailable(p.runnerId(), conversation.provider()));
+    if (previous.isEmpty() && !runners.chatAvailable(conversation.provider())) {
       return ConversationState.OFFLINE;
     }
     Optional<ChatModels.Pause> pause = models.pause(conversation.provider(), conversation.model());
@@ -493,7 +493,7 @@ public class Conversations {
             .query(Boolean.class)
             .single();
     if (!news
-        || !runners.chatAvailable()
+        || !runners.chatAvailable(conversation.provider())
         || models.pause(conversation.provider(), conversation.model()).isPresent()) {
       return false;
     }

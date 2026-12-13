@@ -2,11 +2,15 @@ package dev.skynet.controlplane.chat;
 
 import dev.skynet.controlplane.runner.RunnerDirectory;
 import dev.skynet.controlplane.shared.InvalidRequestException;
+import dev.skynet.controlplane.workflow.ChatAgents;
 import dev.skynet.controlplane.workflow.QuotaWaits;
 import dev.skynet.protocol.AgentProviderKind;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,8 +19,8 @@ import org.springframework.stereotype.Component;
  * de lo que se elige para una conversación.
  *
  * <p>Los proveedores van con la suscripción de la cuenta del runner: no hay límite en dólares, lo
- * que manda son las ventanas de 5 h y semanales de cada CLI. Codex (CV-E) y Antigravity (CV-F) se
- * añaden aquí cuando el runner sepa contestar con ellos.
+ * que manda son las ventanas de 5 h y semanales de cada CLI. Codex contesta desde CV-E; Antigravity
+ * (CV-F) se añadirá aquí cuando el runner sepa contestar con él.
  */
 @Component
 public class ChatModels {
@@ -50,35 +54,53 @@ public class ChatModels {
   /** Los proveedores que el chat sabe usar y sus modelos, sin el estado de ahora. */
   private record Known(AgentProviderKind kind, String defaultModel, List<Model> models) {}
 
-  /** Alias que el CLI de Claude Code resuelve al último modelo de cada familia. */
-  private static final List<Known> KNOWN =
-      List.of(
-          new Known(
-              AgentProviderKind.CLAUDE_CODE,
-              DEFAULT_MODEL,
-              List.of(
-                  new Model("haiku", "Haiku"),
-                  new Model("sonnet", "Sonnet"),
-                  new Model("opus", "Opus"))));
+  /** El modelo «Por defecto» de un CLI ({@link ChatAgents#CLI_DEFAULT}). */
+  public static final String CLI_DEFAULT = ChatAgents.CLI_DEFAULT;
+
+  /** Claude Code: alias que su CLI resuelve al último modelo de cada familia. */
+  private static final Known CLAUDE =
+      new Known(
+          AgentProviderKind.CLAUDE_CODE,
+          DEFAULT_MODEL,
+          List.of(
+              new Model("haiku", "Haiku"),
+              new Model("sonnet", "Sonnet"),
+              new Model("opus", "Opus")));
 
   private final RunnerDirectory runners;
   private final QuotaWaits quota;
+  private final List<Known> providers;
 
-  ChatModels(RunnerDirectory runners, QuotaWaits quota) {
+  /**
+   * @param codexModels los modelos de Codex que se ofrecen además de «Por defecto», separados por
+   *     comas ({@code skynet.chat.codex-models}): sus nombres cambian a menudo y dependen del plan,
+   *     así que no van en el código. Se comprueban con {@code /model} en {@code codex}.
+   */
+  ChatModels(
+      RunnerDirectory runners,
+      QuotaWaits quota,
+      @Value("${skynet.chat.codex-models:}") String codexModels) {
     this.runners = runners;
     this.quota = quota;
+    List<Model> codex = new ArrayList<>(List.of(new Model(CLI_DEFAULT, "Por defecto")));
+    Arrays.stream(codexModels.split(","))
+        .map(String::strip)
+        .filter(m -> !m.isEmpty() && !m.equals(CLI_DEFAULT))
+        .distinct()
+        .forEach(m -> codex.add(new Model(m, m)));
+    this.providers =
+        List.of(CLAUDE, new Known(AgentProviderKind.CODEX, CLI_DEFAULT, List.copyOf(codex)));
   }
 
   /** El catálogo, con lo que hay ahora mismo. */
   public List<Provider> catalog() {
-    boolean online = runners.chatAvailable();
-    return KNOWN.stream()
+    return providers.stream()
         .map(
             k ->
                 new Provider(
                     k.kind().id(),
                     k.kind().displayName(),
-                    online,
+                    runners.chatAvailable(k.kind().id()),
                     pause(k.kind().id(), null).orElse(null),
                     k.defaultModel(),
                     k.models()))
@@ -94,7 +116,7 @@ public class ChatModels {
   public Choice choose(String provider, String model) {
     String p = provider == null || provider.isBlank() ? DEFAULT_PROVIDER : provider.strip();
     Known known =
-        KNOWN.stream()
+        providers.stream()
             .filter(k -> k.kind().id().equals(p))
             .findFirst()
             .orElseThrow(

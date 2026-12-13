@@ -105,38 +105,35 @@ public class RunnerDirectory {
   }
 
   /**
-   * Si hay un runner en línea que sabe ejecutar los turnos del chat con Skyny (CH-C): declara
-   * {@link ChatTurn#RUNNER_FEATURE} y tiene Claude Code.
+   * Si hay un runner en línea que sabe contestar en el chat con Skyny con {@code provider} (CH-C,
+   * CV-E): declara {@link ChatTurn#feature} de ese proveedor y lo tiene.
    */
   @Transactional(readOnly = true)
-  public boolean chatAvailable() {
-    return chatRunners(null) > 0;
+  public boolean chatAvailable(String provider) {
+    return chatRunners(null, provider) > 0;
   }
 
-  /** Si {@code runnerId} está en línea y sabe ejecutar los turnos del chat. */
+  /** Si {@code runnerId} está en línea y sabe contestar en el chat con {@code provider}. */
   @Transactional(readOnly = true)
-  public boolean chatAvailable(UUID runnerId) {
-    return runnerId != null && chatRunners(runnerId) > 0;
+  public boolean chatAvailable(UUID runnerId, String provider) {
+    return runnerId != null && chatRunners(runnerId, provider) > 0;
   }
 
-  private int chatRunners(UUID runnerId) {
+  private int chatRunners(UUID runnerId, String provider) {
+    List<Object> params = new ArrayList<>();
+    params.add(Timestamp.from(time.now().minus(properties.staleAfter())));
+    if (runnerId != null) {
+      params.add(runnerId);
+    }
+    params.add(ChatTurn.feature(provider));
+    params.add(provider);
     return jdbc.sql(
             "SELECT count(*) FROM runner r WHERE r.archived_at IS NULL AND r.last_heartbeat_at >= ?"
                 + (runnerId == null ? "" : " AND r.id = ?")
                 + " AND EXISTS (SELECT 1 FROM runner_provider f WHERE f.runner_id = r.id"
                 + " AND f.provider = ?) AND EXISTS (SELECT 1 FROM runner_provider c"
                 + " WHERE c.runner_id = r.id AND c.provider = ?)")
-        .params(
-            runnerId == null
-                ? List.of(
-                    Timestamp.from(time.now().minus(properties.staleAfter())),
-                    ChatTurn.RUNNER_FEATURE,
-                    AgentProviderKind.CLAUDE_CODE.id())
-                : List.of(
-                    Timestamp.from(time.now().minus(properties.staleAfter())),
-                    runnerId,
-                    ChatTurn.RUNNER_FEATURE,
-                    AgentProviderKind.CLAUDE_CODE.id()))
+        .params(params)
         .query(Integer.class)
         .single();
   }

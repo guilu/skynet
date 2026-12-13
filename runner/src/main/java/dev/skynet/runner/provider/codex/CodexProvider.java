@@ -102,7 +102,11 @@ public class CodexProvider implements AgentProvider {
                   + "]"));
       command.addAll(List.of("-c", prefix + "default_tools_approval_mode=" + toml("approve")));
     }
-    command.addAll(sandbox(start.permissionMode()));
+    if (start.isChatTurn()) {
+      command.addAll(CHAT);
+    } else {
+      command.addAll(sandbox(start.permissionMode()));
+    }
     if (start.model() != null) {
       command.addAll(List.of("--model", start.model()));
     }
@@ -120,6 +124,14 @@ public class CodexProvider implements AgentProvider {
     command.addAll(List.of("--", start.prompt()));
     return command;
   }
+
+  /**
+   * Un turno del chat con Skyny (CV-E): solo lectura, en la carpeta de la conversación (que no es
+   * un repositorio git) y sin la herramienta de shell: como con Claude Code, sus únicas
+   * herramientas son las del MCP de Skynet.
+   */
+  static final List<String> CHAT =
+      List.of("--sandbox", "read-only", "--skip-git-repo-check", "-c", "features.shell_tool=false");
 
   /** Cadena TOML básica: las comillas y los escapes de JSON valen en TOML. */
   static String toml(String value) {

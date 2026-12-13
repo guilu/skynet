@@ -19,6 +19,16 @@ public record ChatTurn(UUID conversationId) {
    */
   public static final String RUNNER_FEATURE = "skyny-chat";
 
+  /**
+   * Lo que declara un runner que sabe contestar en el chat con {@code provider} (CV-E): {@link
+   * #RUNNER_FEATURE} para Claude Code, como hasta ahora, y {@code skyny-chat-<proveedor>} para los
+   * demás. Así un runner de antes de CV-E nunca recibe un turno de Codex.
+   */
+  public static String feature(String provider) {
+    Objects.requireNonNull(provider, "provider");
+    return "claude-code".equals(provider) ? RUNNER_FEATURE : RUNNER_FEATURE + "-" + provider;
+  }
+
   /** El worktree que figura en la reanudación de un turno: el runner usa su carpeta del chat. */
   public static final String WORKSPACE = "chat";
 

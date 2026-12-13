@@ -51,6 +51,10 @@ skynet:
     # Tiempo que se espera a que el runner confirme una cancelación antes de dar el agente por
     # terminado (el runner caído o sin responder).
     cancel-timeout: ${SKYNET_CANCEL_TIMEOUT:70s}
+  chat:
+    # Modelos de Codex que ofrece el chat con Skyny además de «Por defecto» (CV-E), separados por
+    # comas. Compruébalos con /model en `codex`: dependen del plan y cambian a menudo.
+    codex-models: ${SKYNET_CHAT_CODEX_MODELS:}
   workspaces:
     # Tiempo desde que termina lo último que trabajó en un worktree hasta que se elimina en su
     # runner. La rama se conserva.

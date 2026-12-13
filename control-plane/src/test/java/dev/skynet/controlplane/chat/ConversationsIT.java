@@ -161,9 +161,13 @@ class ConversationsIT extends IntegrationTest {
 
   @Test
   void theModelIsChosenPerConversationFromTheCatalog() {
-    // El catálogo: Claude Code con sus tres modelos; sin runner del chat, no disponible.
+    // El catálogo: Claude Code con sus tres modelos y Codex (CV-E) con el de su configuración;
+    // sin runner del chat, no disponibles.
     JsonNode catalog = get("/api/chat/models");
-    assertThat(catalog).hasSize(1);
+    assertThat(catalog).hasSize(2);
+    assertThat(catalog.get(1).path("id").asString()).isEqualTo("codex");
+    assertThat(catalog.get(1).path("models").toString())
+        .isEqualTo("[{\"id\":\"default\",\"name\":\"Por defecto\"}]");
     JsonNode claude = catalog.get(0);
     assertThat(claude.path("id").asString()).isEqualTo("claude-code");
     assertThat(claude.path("name").asString()).isEqualTo("Claude Code");

@@ -3,6 +3,7 @@ package dev.skynet.runner.provider.codex;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.skynet.protocol.runner.AgentLimits;
+import dev.skynet.protocol.runner.ChatTurn;
 import dev.skynet.protocol.runner.ResumeFrom;
 import dev.skynet.protocol.runner.StartAgent;
 import dev.skynet.runner.memory.MemoryBridge;
@@ -135,6 +136,51 @@ class CodexProviderTest {
         .containsExactly("--", "-arregla add");
     assertThat(provider.command(start(null, null, null, null), dir.resolve("b"), null))
         .doesNotContain("-c");
+  }
+
+  @Test
+  void aChatTurnIsReadOnlyWithoutShellOutsideGitAndOnlyWithTheSkynetMcp() throws Exception {
+    MemoryBridge skynet =
+        new MemoryBridge("skynet", List.of("/r/bin/skynet-runner", "skynet-mcp", "--url", "u"));
+    StartAgent first =
+        StartAgent.chatTurn(
+            new ChatTurn(UUID.randomUUID()),
+            "codex",
+            UUID.randomUUID(),
+            "hola",
+            List.of("mcp__skynet"),
+            null,
+            AgentLimits.none(),
+            null);
+    StartAgent next =
+        StartAgent.chatTurn(
+            new ChatTurn(UUID.randomUUID()),
+            "codex",
+            UUID.randomUUID(),
+            "-y ahora",
+            List.of("mcp__skynet"),
+            "gpt-x",
+            AgentLimits.none(),
+            new ResumeFrom("thread-9", false, ChatTurn.WORKSPACE, ChatTurn.WORKSPACE));
+
+    List<String> command = provider.command(first, dir.resolve("a"), skynet);
+    assertThat(command)
+        .containsSubsequence(
+            "exec",
+            "--json",
+            "-c",
+            "mcp_servers.skynet.command=\"/r/bin/skynet-runner\"",
+            "--sandbox",
+            "read-only",
+            "--skip-git-repo-check",
+            "-c",
+            "features.shell_tool=false",
+            "--",
+            "hola")
+        .doesNotContain("--model", "workspace-write");
+    assertThat(provider.command(next, dir.resolve("b"), skynet))
+        .containsSubsequence(
+            "read-only", "--model", "gpt-x", "resume", "thread-9", "--", "-y ahora");
   }
 
   private static StartAgent start(

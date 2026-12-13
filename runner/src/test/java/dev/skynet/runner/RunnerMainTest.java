@@ -16,7 +16,7 @@ class RunnerMainTest {
   }
 
   @Test
-  void withClaudeCodeTheRunnerAlsoDeclaresTheChatUnlessItIsTurnedOff() {
+  void withClaudeCodeOrCodexTheRunnerAlsoDeclaresTheirChatUnlessItIsTurnedOff() {
     ProviderRegistry claude = TestAgents.fakeProviders(Map.of());
     assertThat(RunnerMain.declared(claude, Map.of()))
         .extracting(ProviderInfo::id)
@@ -25,6 +25,11 @@ class RunnerMainTest {
         .extracting(ProviderInfo::id)
         .containsExactly("claude-code");
     assertThat(RunnerMain.declared(ProviderRegistry.of(TestAgents.fakeCodex()), Map.of()))
+        .extracting(ProviderInfo::id)
+        .containsExactly("codex", "skyny-chat-codex");
+    assertThat(
+            RunnerMain.declared(
+                ProviderRegistry.of(TestAgents.fakeCodex()), Map.of("SKYNET_RUNNER_CHAT", "false")))
         .extracting(ProviderInfo::id)
         .containsExactly("codex");
   }
