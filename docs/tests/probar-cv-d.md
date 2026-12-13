@@ -8,6 +8,7 @@ Qué cambia:
 - Un proveedor sin runner del chat o con la cuota agotada sale desactivado con el motivo («En pausa hasta las 18:40 (ventana de 5 h)»).
 - En una conversación, lo elegido vale desde el siguiente mensaje. Las conversaciones nuevas empiezan con lo último elegido en ese navegador.
 - Debajo de cada respuesta, el modelo con que se contestó (no el de ahora), y el proveedor si no es Claude.
+- Anchos de la cortina en el escritorio ancho (opción B de Diego, 2026-12-13): la columna de Skyny y el índice ocupan el 22 % de la pantalla, entre 340 y 520 px, y la conversación llega hasta 1280 px. Cada pregunta del índice va en dos líneas como mucho, con «…», sin scroll horizontal.
 
 ## 1. Preparación
 
@@ -60,6 +61,7 @@ Mira las capturas de `SKYNET_ACCEPT_OUT/cv-d/`:
 1. `menu.png`: la píldora discreta junto a enviar; el menú se abre hacia arriba, con el proveedor, su cuota a la derecha y los modelos, sin tapar el prompt.
 2. `conversacion.png`: cada respuesta con su modelo debajo; la píldora en «Claude · Opus».
 3. `menu-oscuro.png`: se lee bien en oscuro, sin negros puros ni sombras.
+4. **Anchos, a mano:** con una pantalla de 2560 px, la columna mide 520 px y la conversación 1280 px; en una de 1440, 340 y unos 970. Una pregunta larga del índice ocupa dos líneas y acaba en «…»; no hay barra de scroll horizontal debajo del índice.
 
 ## 5. Pendiente a mano
 

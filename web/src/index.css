@@ -13075,11 +13075,15 @@
     vertical-align: 1px;
   }
 
-  /* Escritorio ancho con conversación (CV-A): Skyny y el índice a la izquierda. */
+  /*
+   * Escritorio ancho con conversación (CV-A): Skyny y el índice a la izquierda. Los anchos crecen
+   * con la pantalla (opción B de Diego, 2026-12-13): la columna, el 22 % entre 340 y 520 px; la
+   * conversación, hasta 1280 px con aire a los lados.
+   */
   .curtain[data-layout='side'] .curtain-body {
     display: grid;
     flex: 1;
-    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-columns: clamp(340px, 22vw, 520px) minmax(0, 1fr);
     width: 100%;
     min-height: 0;
   }
@@ -13098,6 +13102,10 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+  }
+
+  .curtain[data-layout='side'] .curtain-main > * {
+    width: min(1280px, 100% - 96px);
   }
 
   .curtain[data-layout='side'] .curtain-skyny {
@@ -13128,25 +13136,34 @@
     min-height: 0;
     margin: 0;
     padding: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     list-style: none;
   }
 
+  /*
+   * Cada pregunta, en dos líneas como mucho y con «…» si no cabe. El aire de arriba y abajo va en
+   * bordes transparentes (el fondo los pinta): con padding, el recorte dejaría asomar la tercera.
+   */
   .chat-index button {
-    display: block;
+    display: -webkit-box;
     width: 100%;
-    padding: 7px 10px;
+    padding: 0 10px;
     overflow: hidden;
-    border: 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+    border: 7px solid transparent;
+    border-right: 0;
     border-left: 3px solid transparent;
     border-radius: 0 var(--r-sm) var(--r-sm) 0;
     background: none;
     color: var(--muted);
     font: inherit;
     font-size: 0.9rem;
+    line-height: 1.35;
     text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     cursor: pointer;
   }
 
