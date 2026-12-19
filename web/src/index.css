@@ -11113,7 +11113,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-    margin-top: var(--space-4);
+    margin: var(--space-4) 0;
   }
 
   .work-filters label {
