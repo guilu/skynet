@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { StoredEvent } from '../../api'
 import { describeEvent, formatTime } from '../../format'
 import { Pill } from '../ui/Pill'
-import { indexOfSequence, type TimelineEntry } from './timeline'
+import { indexOfSequence, type TimelineEntry } from './timelineEntries'
 
 type Row =
   | { kind: 'entry'; entry: TimelineEntry; depth: number }

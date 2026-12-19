@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useRunSelection } from '../components/run/useRunSelection'
 import { ActivityTable } from '../components/timeline/ActivityTable'
-import { aggregateTimeline, matchesFilters } from '../components/timeline/timeline'
+import { aggregateTimeline, matchesFilters } from '../components/timeline/timelineEntries'
 import { TimelineFiltersBar } from '../components/timeline/TimelineFiltersBar'
 import { STREAM } from '../components/run/stream'
 import { Pill } from '../components/ui/Pill'

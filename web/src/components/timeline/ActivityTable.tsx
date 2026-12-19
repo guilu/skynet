@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { formatStamp } from '../../format'
 import { eventLink } from '../run/eventLink'
 import { Pill } from '../ui/Pill'
-import { ORIGIN_LABELS, type TimelineEntry } from './timeline'
+import { ORIGIN_LABELS, type TimelineEntry } from './timelineEntries'
 
 /** Cuántas filas se añaden cada vez que se llega al final. */
 export const ACTIVITY_PAGE = 50
