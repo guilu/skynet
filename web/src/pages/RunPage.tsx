@@ -27,7 +27,11 @@ import {
 } from '../components/run/useRunSelection'
 import { TabList, TabPanel, type TabItem } from '../components/ui/Tabs'
 import { Timeline } from '../components/timeline/Timeline'
-import { aggregateTimeline, indexOfSequence, matchesFilters } from '../components/timeline/timeline'
+import {
+  aggregateTimeline,
+  indexOfSequence,
+  matchesFilters,
+} from '../components/timeline/timelineEntries'
 import { TimelineFiltersBar } from '../components/timeline/TimelineFiltersBar'
 import { useEventStream } from '../useEventStream'
 import { useMediaQuery } from '../useMediaQuery'

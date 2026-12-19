@@ -6,7 +6,7 @@ import {
   type Origin,
   type Severity,
   type TimelineFilters,
-} from './timeline'
+} from './timelineEntries'
 import { ListFilter } from 'lucide-react'
 import { useState } from 'react'
 import { useMediaQuery } from '../../useMediaQuery'

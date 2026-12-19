@@ -6,7 +6,7 @@ import {
   matchesFilters,
   originOf,
   severityOf,
-} from './timeline'
+} from './timelineEntries'
 
 let seq = 0
 function ev(

@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router'
-import type { TimelineFilters } from '../timeline/timeline'
+import type { TimelineFilters } from '../timeline/timelineEntries'
 
 export const INSPECTOR_TABS = [
   { id: 'summary', label: 'Resumen' },
