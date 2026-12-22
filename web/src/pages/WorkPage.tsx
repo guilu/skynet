@@ -1,9 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
 import { api, type WorkPhase } from '../api'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { EmptyState } from '../components/list/DataTable'
+import { Button } from '../components/ui/Button'
+import { Sheet } from '../components/ui/Sheet'
 import { TableSkeleton } from '../components/ui/Skeleton'
+import { NewWorkItemForm } from '../components/work/NewWorkItemForm'
 import { WorkRow } from '../components/work/PendingWork'
 import { byPhase, PHASES } from '../components/work/phase'
 import { cn } from '../lib/cn'
@@ -11,9 +16,12 @@ import { cn } from '../lib/cn'
 /**
  * Trabajos (FS-C): lo que quieres conseguir en todos los proyectos, por fase. Sin filtro, los
  * pendientes (todo menos lo entregado); se filtra por fase, proyecto y repositorio, en la URL.
+ * «Nuevo trabajo» abre el mismo panel que la ficha de proyecto, eligiendo aquí el proyecto.
  */
 export function WorkPage() {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [creating, setCreating] = useState(false)
   const phase = PHASES.find((p) => p.id === params.get('phase'))?.id ?? null
   const projectId = params.get('project') ?? ''
   const repositoryId = params.get('repo') ?? ''
@@ -43,6 +51,8 @@ export function WorkPage() {
     .filter((w) => !repositoryId || w.repositoryId === repositoryId)
     .sort(byPhase)
 
+  const active = (projects.data ?? []).filter((p) => p.archivedAt == null)
+
   const choosePhase = (p: WorkPhase | null) => set('phase', p)
   return (
     <>
@@ -53,6 +63,12 @@ export function WorkPage() {
             Lo que quieres conseguir. Cada trabajo se consigue con un workflow, y cada ejecución es
             un intento.
           </p>
+        </div>
+        <div className="page-actions">
+          <Button onClick={() => setCreating(true)} disabled={active.length === 0}>
+            <Plus size={18} strokeWidth={2.75} aria-hidden="true" />
+            Nuevo trabajo
+          </Button>
         </div>
       </div>
       <div className="chips phase-chips work-chips" role="group" aria-label="Fase">
@@ -81,13 +97,11 @@ export function WorkPage() {
           Proyecto
           <select value={projectId} onChange={(e) => set('project', e.target.value || null)}>
             <option value="">Todos</option>
-            {(projects.data ?? [])
-              .filter((p) => p.archivedAt == null)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.key} · {p.name}
-                </option>
-              ))}
+            {active.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.key} · {p.name}
+              </option>
+            ))}
           </select>
         </label>
         {projectId !== '' && (repos.data?.length ?? 0) > 1 && (
@@ -120,6 +134,16 @@ export function WorkPage() {
           </ul>
         </section>
       )}
+      <Sheet open={creating} onOpenChange={setCreating} title="Nuevo trabajo">
+        <NewWorkItemForm
+          projects={active}
+          initialProjectId={projectId || undefined}
+          onDone={(item) => {
+            setCreating(false)
+            void navigate(`/work-items/${item.id}`)
+          }}
+        />
+      </Sheet>
     </>
   )
 }
