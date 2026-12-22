@@ -54,6 +54,13 @@
         }
       }
     },
+    "workItemTypes": {
+      "description": "TW-A. Tipos de trabajo para los que sirve el workflow; sin él, para cualquiera. Sirve para recomendarlo, no impide lanzarlo sobre otro tipo.",
+      "type": "array",
+      "items": {
+        "enum": ["FEATURE", "BUG", "REFACTOR", "DEPENDENCY_UPDATE", "INCIDENT", "SECURITY_REVIEW"]
+      }
+    },
     "stages": {
       "description": "Fases del workflow.",
       "type": "array",

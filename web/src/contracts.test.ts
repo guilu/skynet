@@ -704,6 +704,7 @@ const WORKFLOW_MODEL: Keys<WorkflowModel> = {
   agents: true,
   stages: true,
   risk: true,
+  workItemTypes: true,
 }
 const INPUT: Keys<InputDefinition> = {
   name: true,

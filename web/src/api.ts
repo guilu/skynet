@@ -1563,6 +1563,8 @@ export interface WorkflowModel {
   stages: StageDefinition[]
   /** `risk` en la raíz (AU-A): rutas y patrones que suben un cambio a riesgo 2. */
   risk: { paths: string[]; patterns: string[] }
+  /** Tipos de trabajo para los que sirve (TW-A); vacía, para cualquiera. */
+  workItemTypes: WorkItemType[]
 }
 
 /** Una versión con su YAML, su validación y el workflow leído. */

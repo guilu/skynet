@@ -52,6 +52,7 @@ const definition: WorkflowModel = {
   description: null,
   inputs: [],
   risk: { paths: [], patterns: [] },
+  workItemTypes: [],
   agents: [
     agent('analista', {
       provider: 'antigravity',
