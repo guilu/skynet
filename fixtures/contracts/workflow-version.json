@@ -160,6 +160,7 @@
     "risk" : {
       "paths" : [ ],
       "patterns" : [ ]
-    }
+    },
+    "workItemTypes" : [ ]
   }
 }

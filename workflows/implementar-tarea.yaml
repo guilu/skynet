@@ -1,6 +1,7 @@
 id: implementar-tarea
 name: Implementar una tarea
 description: Para una tarea bien definida. Explora el repositorio, la implementa con los tests en verde, dos jueces la revisan a la vez (corrección y seguridad) y la entrega por PR.
+workItemTypes: [FEATURE, REFACTOR, DEPENDENCY_UPDATE]
 
 agents:
   explorador:

@@ -8,6 +8,7 @@ import dev.skynet.controlplane.definition.StageDefinition.Retry;
 import dev.skynet.controlplane.definition.StageDefinition.Risk;
 import dev.skynet.controlplane.definition.StageDefinition.WorkspaceMode;
 import dev.skynet.controlplane.project.AgentPolicy;
+import dev.skynet.controlplane.workitem.WorkItemType;
 import dev.skynet.protocol.AgentFailure;
 import dev.skynet.protocol.AgentProviderKind;
 import dev.skynet.protocol.runner.StartAgent;
@@ -64,7 +65,8 @@ public final class DefinitionParser {
           "agents",
           "stages",
           "protected",
-          "risk");
+          "risk",
+          "workItemTypes");
   static final Set<String> RISK_KEYS = Set.of("paths", "patterns");
   static final Set<String> INPUT_KEYS = Set.of("type", "required", "default", "description");
   static final Set<String> AGENT_KEYS =
@@ -322,6 +324,7 @@ public final class DefinitionParser {
       List<AgentDefinition> agents = agents(fields.get("agents"));
       workflowProtected = globs(fields.get("protected"), "protected", "protected");
       RiskSpec risk = risk(fields.get("risk"));
+      List<WorkItemType> workItemTypes = workItemTypes(fields.get("workItemTypes"));
       Entry stagesEntry = fields.get("stages");
       if (stagesEntry != null) {
         List<String> all = new ArrayList<>(workflowProtected);
@@ -351,7 +354,8 @@ public final class DefinitionParser {
               inputs,
               agents,
               stages.stream().map(StageAt::stage).toList(),
-              risk);
+              risk,
+              workItemTypes);
       return done(key, definition);
     }
 
@@ -1238,8 +1242,8 @@ public final class DefinitionParser {
         error(
             fields.get("guide").key(),
             path + ".guide",
-            "Una fase `verification` lleva `judge` o `guide`, no los dos: ponlos en dos fases, p. ej."
-                + " `juzgar` y `guia` detrás");
+            "Una fase `verification` lleva `judge` o `guide`, no los dos: ponlos en dos fases, p."
+                + " ej. `juzgar` y `guia` detrás");
       } else if (judge == null) {
         judge = guide;
       }
@@ -1343,8 +1347,8 @@ public final class DefinitionParser {
               path + "." + key,
               "`"
                   + key
-                  + "` solo vale en fases `agent`, `command`, `parallel` o `verification`: comprueba"
-                  + " el worktree que dejan");
+                  + "` solo vale en fases `agent`, `command`, `parallel` o `verification`:"
+                  + " comprueba el worktree que dejan");
         }
         return List.of();
       }
@@ -1592,6 +1596,61 @@ public final class DefinitionParser {
     }
 
     /** Una lista de globs relativos al repositorio ({@code artifacts}, {@code scope}). */
+    /**
+     * {@code workItemTypes} en la raíz (TW-A): los tipos de trabajo para los que sirve el workflow.
+     * Sin él, sirve para cualquiera.
+     */
+    private List<WorkItemType> workItemTypes(Entry entry) {
+      if (entry == null || isNull(entry.value())) {
+        return List.of();
+      }
+      List<String> known = Arrays.stream(WorkItemType.values()).map(Enum::name).toList();
+      if (!(entry.value() instanceof SequenceNode sequence)) {
+        error(
+            entry.value(),
+            "workItemTypes",
+            "`workItemTypes` debe ser una lista de tipos de trabajo, p. ej. `workItemTypes: [BUG,"
+                + " INCIDENT]`. Admite: "
+                + String.join(", ", known));
+        return List.of();
+      }
+      List<WorkItemType> types = new ArrayList<>();
+      for (int i = 0; i < sequence.getValue().size(); i++) {
+        Node item = sequence.getValue().get(i);
+        String path = "workItemTypes[" + i + "]";
+        String value = scalarText(item, path);
+        if (value == null) {
+          continue;
+        }
+        if (!known.contains(value)) {
+          error(
+              item,
+              path,
+              "Tipo de trabajo `"
+                  + value
+                  + "` desconocido"
+                  + suggestion(value, known)
+                  + ". Admite: "
+                  + String.join(", ", known));
+          continue;
+        }
+        WorkItemType type = WorkItemType.valueOf(value);
+        if (types.contains(type)) {
+          warning(item, path, "`" + value + "` está repetido");
+          continue;
+        }
+        types.add(type);
+      }
+      if (sequence.getValue().isEmpty()) {
+        warning(
+            entry.value(),
+            "workItemTypes",
+            "`workItemTypes` está vacía: el workflow sirve para cualquier tipo de trabajo; quítala"
+                + " o di sus tipos");
+      }
+      return List.copyOf(types);
+    }
+
     private List<String> globs(Entry entry, String path, String key) {
       if (entry == null || isNull(entry.value())) {
         return List.of();
@@ -2945,7 +3004,8 @@ public final class DefinitionParser {
             path,
             "`"
                 + revise
-                + "` no va antes de esta puerta: `revise` tiene que ser una fase de la que depende");
+                + "` no va antes de esta puerta: `revise` tiene que ser una fase de la que"
+                + " depende");
       } else if (target.stage().type() != StageType.AGENT) {
         error(
             reviseEntry.value(),
@@ -3547,8 +3607,8 @@ public final class DefinitionParser {
                 + stage.id()
                 + "` depende de varias fases con worktree ("
                 + String.join(", ", agentDeps)
-                + "): indica con `workspaceFrom` cuál continúa, o pon `workspace: isolated-worktree`"
-                + " para empezar un worktree nuevo");
+                + "): indica con `workspaceFrom` cuál continúa, o pon `workspace:"
+                + " isolated-worktree` para empezar un worktree nuevo");
       }
     }
 

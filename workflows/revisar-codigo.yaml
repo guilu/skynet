@@ -1,6 +1,7 @@
 id: revisar-codigo
 name: Revisar código
 description: Tres revisores a la vez (arquitectura, tests y seguridad) y un informe único con los hallazgos por prioridad. Solo lee y no cambia nada.
+workItemTypes: [SECURITY_REVIEW]
 
 inputs:
   foco:

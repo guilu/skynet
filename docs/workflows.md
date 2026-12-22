@@ -59,6 +59,16 @@ stages:
 
 **Raíz:** `id` (obligatorio; de 2 a 49 minúsculas, números y guiones; `new`, `schema` y `validate` están reservados), `version`, `name`, `description`, `inputs`, `agents`, `protected` (rutas que ningún agente puede cambiar, ver «Verificación de una fase»), `risk` (rutas y patrones que suben un cambio a riesgo 2, ver «Nivel de riesgo del cambio») y `stages` (obligatorio, al menos una fase).
 
+**`workItemTypes`** (TW-A): los tipos de trabajo para los que sirve el workflow, de `FEATURE` (funcionalidad), `BUG`, `REFACTOR`, `DEPENDENCY_UPDATE` (dependencias), `INCIDENT` (incidente) y `SECURITY_REVIEW` (revisión de seguridad). Sin él, sirve para cualquiera, como `adhoc` y los de mantenimiento (conocer el repositorio, curar la memoria, investigar mejoras). No impide lanzarlo sobre otro tipo: sirve para recomendarlo. Un tipo desconocido es un error; uno repetido o una lista vacía, un aviso. La API lo devuelve en `overview.workItemTypes` del resumen de cada workflow (vacía: cualquiera), y Skyny lo usa en el chat para proponer el workflow que encaja con el trabajo.
+
+```yaml
+id: corregir-bug
+name: Corregir un bug
+workItemTypes: [BUG, INCIDENT]
+```
+
+Los sembrados: «Corregir un bug» (`BUG`, `INCIDENT`), «Especificar, planificar e implementar» (`FEATURE`, `REFACTOR`), «Implementar una tarea» (`FEATURE`, `REFACTOR`, `DEPENDENCY_UPDATE`) y «Revisar código» (`SECURITY_REVIEW`).
+
 **`inputs.<nombre>`:** `type` (`string` por defecto), `required`, `default` y `description`. Los prompts los usan como `{{inputs.<nombre>}}`.
 
 **`agents.<nombre>`:**

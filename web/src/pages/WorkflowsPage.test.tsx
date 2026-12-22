@@ -25,6 +25,7 @@ const overview = (extra: Partial<WorkflowOverview>): WorkflowOverview => ({
   inputs: [],
   delivers: false,
   readOnly: false,
+  workItemTypes: [],
   ...extra,
 })
 

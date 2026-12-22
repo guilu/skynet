@@ -10,6 +10,7 @@ import dev.skynet.controlplane.definition.StageDefinition.ChildDefinition;
 import dev.skynet.controlplane.definition.StageDefinition.Dependency;
 import dev.skynet.controlplane.definition.StageDefinition.Retry;
 import dev.skynet.controlplane.definition.StageDefinition.Risk;
+import dev.skynet.controlplane.workitem.WorkItemType;
 import dev.skynet.protocol.AgentFailure;
 import dev.skynet.protocol.runner.VerificationCheck;
 import java.math.BigDecimal;
@@ -1162,6 +1163,84 @@ class DefinitionParserTest {
   }
 
   @Test
+  void workItemTypesSayWhatTheWorkflowIsFor() {
+    Parsed parsed =
+        parse(
+            """
+            id: para-bugs
+            workItemTypes: [BUG, INCIDENT]
+            stages:
+              - id: corregir
+                type: agent
+                prompt: Corrige
+            """);
+    assertThat(messages(parsed, Severity.ERROR)).isEmpty();
+    assertThat(parsed.definition().workItemTypes())
+        .containsExactly(WorkItemType.BUG, WorkItemType.INCIDENT);
+    assertThat(parsed.definition().suits(WorkItemType.BUG)).isTrue();
+    assertThat(parsed.definition().suits(WorkItemType.FEATURE)).isFalse();
+
+    Parsed any =
+        parse(
+            """
+            id: para-todo
+            stages:
+              - id: hacer
+                type: agent
+                prompt: Hazlo
+            """);
+    assertThat(any.definition().workItemTypes()).isEmpty();
+    assertThat(any.definition().suits(WorkItemType.SECURITY_REVIEW)).isTrue();
+  }
+
+  @Test
+  void wrongWorkItemTypesAreReported() {
+    Parsed wrong =
+        parse(
+            """
+            id: mal
+            workItemTypes: [BUGG, BUG, BUG]
+            stages:
+              - id: corregir
+                type: agent
+                prompt: Corrige
+            """);
+    assertThat(errors(wrong)).extracting(Problem::path).containsExactly("workItemTypes[0]");
+    assertThat(errors(wrong).get(0).message())
+        .startsWith("Tipo de trabajo `BUGG` desconocido")
+        .contains("BUG");
+    assertThat(messages(wrong, Severity.WARNING)).contains("`BUG` está repetido");
+    assertThat(wrong.definition().workItemTypes()).containsExactly(WorkItemType.BUG);
+
+    Parsed scalar =
+        parse(
+            """
+            id: mal
+            workItemTypes: BUG
+            stages:
+              - id: corregir
+                type: agent
+                prompt: Corrige
+            """);
+    assertThat(errors(scalar))
+        .anySatisfy(p -> assertThat(p.message()).startsWith("`workItemTypes` debe ser una lista"));
+
+    Parsed empty =
+        parse(
+            """
+            id: vacia
+            workItemTypes: []
+            stages:
+              - id: corregir
+                type: agent
+                prompt: Corrige
+            """);
+    assertThat(errors(empty)).isEmpty();
+    assertThat(messages(empty, Severity.WARNING))
+        .anySatisfy(m -> assertThat(m).startsWith("`workItemTypes` está vacía"));
+  }
+
+  @Test
   void protectedPathsAndTestsIntactBecomeChecks() {
     Parsed parsed =
         parse(
@@ -1680,12 +1759,12 @@ class DefinitionParserTest {
             "A la guía le falta `path`: dónde están, p. ej. `path: \"docs/tests/probar-*.md\"`",
             "`ifMissing: quizas` no se conoce. Admite: fail, skip",
             "No hay ningún agente `nadie` en `agents`",
-            "Una fase `verification` lleva `judge` o `guide`, no los dos: ponlos en dos fases, p. ej."
-                + " `juzgar` y `guia` detrás");
+            "Una fase `verification` lleva `judge` o `guide`, no los dos: ponlos en dos fases, p."
+                + " ej. `juzgar` y `guia` detrás");
     assertThat(messages(parsed, Severity.WARNING))
         .contains(
-            "`lector` va en `permissionMode: plan` (solo lectura): no podrá ejecutar los pasos de la"
-                + " guía. Dale `dontAsk` o `acceptEdits`");
+            "`lector` va en `permissionMode: plan` (solo lectura): no podrá ejecutar los pasos de"
+                + " la guía. Dale `dontAsk` o `acceptEdits`");
   }
 
   @Test

@@ -50,6 +50,7 @@ const definition: WorkflowModel = {
   name: null,
   description: null,
   risk: { paths: [], patterns: [] },
+  workItemTypes: [],
   inputs: [],
   agents: [],
   stages: [stage('plan'), stage('build', ['plan'])],

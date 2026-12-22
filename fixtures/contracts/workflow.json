@@ -35,7 +35,8 @@
         "required" : false
       } ],
       "delivers" : false,
-      "readOnly" : false
+      "readOnly" : false,
+      "workItemTypes" : [ ]
     }
   },
   "versions" : [ {

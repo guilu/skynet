@@ -208,6 +208,7 @@ describe('nodos de la definición', () => {
         name: null,
         description: null,
         risk: { paths: [], patterns: [] },
+        workItemTypes: [],
         inputs: [],
         agents: [],
         stages: [

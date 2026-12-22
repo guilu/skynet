@@ -1,5 +1,6 @@
 package dev.skynet.controlplane.definition;
 
+import dev.skynet.controlplane.workitem.WorkItemType;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,6 +18,8 @@ import java.util.regex.Pattern;
  * @param inputs datos que se piden al lanzar, en el orden del YAML
  * @param agents agentes con nombre que usan las fases, en el orden del YAML
  * @param stages fases, en el orden del YAML
+ * @param risk rutas y patrones que suben el riesgo de un cambio
+ * @param workItemTypes tipos de trabajo para los que sirve (TW-A); vacía, para cualquiera
  */
 public record WorkflowDefinition(
     String key,
@@ -25,13 +28,27 @@ public record WorkflowDefinition(
     List<InputDefinition> inputs,
     List<AgentDefinition> agents,
     List<StageDefinition> stages,
-    RiskSpec risk) {
+    RiskSpec risk,
+    List<WorkItemType> workItemTypes) {
 
   public WorkflowDefinition {
     inputs = List.copyOf(inputs);
     agents = List.copyOf(agents);
     stages = List.copyOf(stages);
     risk = risk == null ? RiskSpec.NONE : risk;
+    workItemTypes = workItemTypes == null ? List.of() : List.copyOf(workItemTypes);
+  }
+
+  /** Para cualquier tipo de trabajo. */
+  public WorkflowDefinition(
+      String key,
+      String name,
+      String description,
+      List<InputDefinition> inputs,
+      List<AgentDefinition> agents,
+      List<StageDefinition> stages,
+      RiskSpec risk) {
+    this(key, name, description, inputs, agents, stages, risk, List.of());
   }
 
   /** Sin reglas de riesgo propias. */
@@ -42,7 +59,12 @@ public record WorkflowDefinition(
       List<InputDefinition> inputs,
       List<AgentDefinition> agents,
       List<StageDefinition> stages) {
-    this(key, name, description, inputs, agents, stages, RiskSpec.NONE);
+    this(key, name, description, inputs, agents, stages, RiskSpec.NONE, List.of());
+  }
+
+  /** Si sirve para un trabajo de ese tipo: los que no declaran tipos sirven para todos. */
+  public boolean suits(WorkItemType type) {
+    return workItemTypes.isEmpty() || workItemTypes.contains(type);
   }
 
   public Optional<AgentDefinition> agent(String name) {

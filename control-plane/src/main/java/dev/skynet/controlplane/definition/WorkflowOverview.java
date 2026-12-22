@@ -1,5 +1,6 @@
 package dev.skynet.controlplane.definition;
 
+import dev.skynet.controlplane.workitem.WorkItemType;
 import dev.skynet.protocol.runner.VerificationCheck;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
  * @param readOnly ningún agente puede cambiar el repositorio: todos los agentes de sus fases {@code
  *     agent} y {@code parallel} van en {@code plan} o {@code dontAsk}, y no hay fases {@code
  *     command}, de entrega ni comprobaciones {@code commit} o {@code diff}
+ * @param workItemTypes tipos de trabajo para los que sirve (TW-A); vacía, para cualquiera
  */
 public record WorkflowOverview(
     int stages,
@@ -38,7 +40,8 @@ public record WorkflowOverview(
     List<String> lanes,
     List<Input> inputs,
     boolean delivers,
-    boolean readOnly) {
+    boolean readOnly,
+    List<WorkItemType> workItemTypes) {
 
   /** Proveedor de una fase de agente sin agente: el que diga la política del repositorio. */
   public static final String REPOSITORY = "repository";
@@ -117,7 +120,8 @@ public record WorkflowOverview(
         StageDefinition.PHASES.stream().filter(phases::contains).toList(),
         definition.inputs().stream().map(i -> new Input(i.name(), i.required())).toList(),
         delivers,
-        readOnly);
+        readOnly,
+        definition.workItemTypes());
   }
 
   private static void addProvider(
