@@ -1,6 +1,7 @@
 id: especificar-planificar-implementar
 name: Especificar, planificar e implementar
 description: De la idea a la PR fusionada. Escribe la propuesta en openspec/proposal.md, la planifica, espera a que apruebes el plan, la implementa con los tests en verde y la juzga contra la propuesta.
+workItemTypes: [FEATURE, REFACTOR]
 
 agents:
   analista:

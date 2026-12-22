@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.skynet.controlplane.definition.DefinitionParser.Expectations;
 import dev.skynet.controlplane.definition.WorkflowOverview.Input;
+import dev.skynet.controlplane.workitem.WorkItemType;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,6 +38,7 @@ class WorkflowOverviewTest {
     assertThat(overview.inputs()).isEmpty();
     assertThat(overview.delivers()).isTrue();
     assertThat(overview.readOnly()).isFalse();
+    assertThat(overview.workItemTypes()).containsExactly(WorkItemType.FEATURE, WorkItemType.REFACTOR);
   }
 
   @Test
@@ -57,6 +59,13 @@ class WorkflowOverviewTest {
     assertThat(overview.providers()).containsExactly("codex", "claude-code", "antigravity");
     // En el orden de los carriles del grafo, no en el de las fases.
     assertThat(overview.lanes()).containsExactly("implement", "test", "review", "deliver");
+    assertThat(overview.workItemTypes()).containsExactly(WorkItemType.BUG, WorkItemType.INCIDENT);
+  }
+
+  @Test
+  void maintenanceWorkflowsSuitAnyWorkItem() throws IOException {
+    assertThat(seed("conocer-repositorio").workItemTypes()).isEmpty();
+    assertThat(seed("revisar-codigo").workItemTypes()).containsExactly(WorkItemType.SECURITY_REVIEW);
   }
 
   @Test

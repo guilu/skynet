@@ -1,6 +1,7 @@
 id: corregir-bug
 name: Corregir un bug
 description: Reproduce el fallo con un test, lo corrige con los tests en verde y busca regresiones antes de abrir la PR. Si no se consigue reproducir, te pregunta antes de seguir.
+workItemTypes: [BUG, INCIDENT]
 
 agents:
   reproductor:

@@ -14,6 +14,7 @@ import dev.skynet.protocol.AgentFailure;
 import dev.skynet.protocol.runner.VerificationCheck;
 import java.math.BigDecimal;
 import java.time.Duration;
+import dev.skynet.controlplane.workitem.WorkItemType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -1159,6 +1160,84 @@ class DefinitionParserTest {
             """);
     assertThat(errors(wrong)).extracting(Problem::path).contains("risk.patterns[0]");
     assertThat(errors(wrong)).anySatisfy(p -> assertThat(p.message()).contains("levels"));
+  }
+
+  @Test
+  void workItemTypesSayWhatTheWorkflowIsFor() {
+    Parsed parsed =
+        parse(
+            """
+            id: para-bugs
+            workItemTypes: [BUG, INCIDENT]
+            stages:
+              - id: corregir
+                type: agent
+                prompt: Corrige
+            """);
+    assertThat(messages(parsed, Severity.ERROR)).isEmpty();
+    assertThat(parsed.definition().workItemTypes())
+        .containsExactly(WorkItemType.BUG, WorkItemType.INCIDENT);
+    assertThat(parsed.definition().suits(WorkItemType.BUG)).isTrue();
+    assertThat(parsed.definition().suits(WorkItemType.FEATURE)).isFalse();
+
+    Parsed any =
+        parse(
+            """
+            id: para-todo
+            stages:
+              - id: hacer
+                type: agent
+                prompt: Hazlo
+            """);
+    assertThat(any.definition().workItemTypes()).isEmpty();
+    assertThat(any.definition().suits(WorkItemType.SECURITY_REVIEW)).isTrue();
+  }
+
+  @Test
+  void wrongWorkItemTypesAreReported() {
+    Parsed wrong =
+        parse(
+            """
+            id: mal
+            workItemTypes: [BUGG, BUG, BUG]
+            stages:
+              - id: corregir
+                type: agent
+                prompt: Corrige
+            """);
+    assertThat(errors(wrong)).extracting(Problem::path).containsExactly("workItemTypes[0]");
+    assertThat(errors(wrong).get(0).message())
+        .startsWith("Tipo de trabajo `BUGG` desconocido")
+        .contains("BUG");
+    assertThat(messages(wrong, Severity.WARNING)).contains("`BUG` está repetido");
+    assertThat(wrong.definition().workItemTypes()).containsExactly(WorkItemType.BUG);
+
+    Parsed scalar =
+        parse(
+            """
+            id: mal
+            workItemTypes: BUG
+            stages:
+              - id: corregir
+                type: agent
+                prompt: Corrige
+            """);
+    assertThat(errors(scalar))
+        .anySatisfy(p -> assertThat(p.message()).startsWith("`workItemTypes` debe ser una lista"));
+
+    Parsed empty =
+        parse(
+            """
+            id: vacia
+            workItemTypes: []
+            stages:
+              - id: corregir
+                type: agent
+                prompt: Corrige
+            """);
+    assertThat(errors(empty)).isEmpty();
+    assertThat(messages(empty, Severity.WARNING))
+        .anySatisfy(m -> assertThat(m).startsWith("`workItemTypes` está vacía"));
   }
 
   @Test
