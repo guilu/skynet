@@ -100,3 +100,62 @@ describe('Lanzar algo que parece ya hecho (MV-B)', () => {
     expect(launches(fetch)[2].confirmDone).toBe(true)
   })
 })
+
+describe('El tipo del trabajo guía el workflow (TW-B)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const forBugs = {
+    ...workflows[0],
+    key: 'corregir-bug',
+    name: 'Corregir un bug',
+    overview: { ...workflows[0].overview, workItemTypes: ['BUG', 'INCIDENT'] },
+  }
+
+  function stubTyped() {
+    vi.stubGlobal(
+      'fetch',
+      mockFetch({
+        '/api/workflows': [...workflows, forBugs],
+        [`/api/workflow-versions/${VERSION}`]: version,
+        '/api/providers': [],
+      }),
+    )
+  }
+
+  it('en un bug elige de entrada el workflow de bugs y lo pone arriba', async () => {
+    stubTyped()
+    renderAt(
+      `/work-items/${ITEM}`,
+      <LaunchForm workItemId={ITEM} workItemType="BUG" repositories={[repository]} />,
+    )
+
+    const select = await screen.findByRole('combobox', { name: 'Workflow' })
+    await waitFor(() => expect(select).toHaveValue('corregir-bug'))
+    const groups = [...select.querySelectorAll('optgroup')].map((g) => g.label)
+    expect(groups).toEqual(['Para un bug', 'Para cualquier trabajo'])
+    expect(screen.queryByText(/puedes lanzarlo igual/)).not.toBeInTheDocument()
+  })
+
+  it('en una funcionalidad avisa si se elige el de bugs, pero deja lanzarlo', async () => {
+    stubTyped()
+    renderAt(
+      `/work-items/${ITEM}`,
+      <LaunchForm workItemId={ITEM} workItemType="FEATURE" repositories={[repository]} />,
+    )
+
+    const select = await screen.findByRole('combobox', { name: 'Workflow' })
+    await waitFor(() => expect(select).toHaveValue('revisar-y-corregir'))
+    expect([...select.querySelectorAll('optgroup')].map((g) => g.label)).toEqual([
+      'Para cualquier trabajo',
+      'Para otros tipos',
+    ])
+
+    fireEvent.change(select, { target: { value: 'corregir-bug' } })
+    expect(
+      await screen.findByText(
+        'Este workflow es para: bug, incidente. El trabajo es una funcionalidad; puedes lanzarlo igual.',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lanzar' })).toBeEnabled())
+  })
+})

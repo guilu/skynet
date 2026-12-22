@@ -12,11 +12,13 @@ import {
   type Repository,
   type StagePolicy,
   type WorkflowSummary,
+  type WorkItemType,
 } from '../../api'
 import { providerName } from '../../format'
 import { ErrorMessage } from '../ErrorMessage'
 import { ignoredBy, useProviders } from '../providers'
 import { Button } from '../ui/Button'
+import { fitOf, groupByFit, mismatchText, preferredWorkflow } from './workflowFit'
 
 /** El workflow que se lanza si no se elige otro. */
 const ADHOC = 'adhoc'
@@ -26,22 +28,27 @@ const CLAUDE_CODE = 'claude-code'
 type Value = string | boolean
 
 /**
- * Lanzamiento de un workflow publicado sobre un trabajo: el workflow (por defecto `adhoc`), sus
- * datos de entrada, el repositorio (de entrada, el del trabajo) y los límites, con lo que se le permitirá a cada fase.
+ * Lanzamiento de un workflow publicado sobre un trabajo: el workflow (de entrada, el primero que
+ * es para el tipo del trabajo, TW-B; si no hay, `adhoc`), sus datos de entrada, el repositorio
+ * (de entrada, el del trabajo) y los límites, con lo que se le permitirá a cada fase.
  */
 export function LaunchForm({
   workItemId,
+  workItemType,
   repositories,
   defaultRepositoryId,
 }: {
   workItemId: string
+  /** El tipo del trabajo: ordena los workflows y avisa si el elegido es para otro. */
+  workItemType?: WorkItemType
   repositories: Repository[]
   /** El repositorio del trabajo (FS-B), elegido de entrada. */
   defaultRepositoryId?: string | null
 }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [workflowKey, setWorkflowKey] = useState(ADHOC)
+  // null: aún no se ha elegido, vale el recomendado.
+  const [workflowKey, setWorkflowKey] = useState<string | null>(null)
   const [repositoryId, setRepositoryId] = useState(defaultRepositoryId ?? '')
   // Por versión y nombre: cambiar de workflow no arrastra lo escrito en otro.
   const [values, setValues] = useState<Record<string, Value>>({})
@@ -54,7 +61,13 @@ export function LaunchForm({
 
   const workflows = useQuery({ queryKey: ['workflows'], queryFn: () => api.workflows() })
   const launchable = launchableWorkflows(workflows.data ?? [])
-  const workflow = launchable.find((w) => w.key === workflowKey) ?? launchable[0]
+  const chosenKey = workflowKey ?? preferredWorkflow(launchable, workItemType, ADHOC)
+  const workflow = launchable.find((w) => w.key === chosenKey) ?? launchable[0]
+  const groups = groupByFit(launchable, workItemType)
+  const mismatch =
+    workflow && workItemType && fitOf(workflow, workItemType) === 'other'
+      ? mismatchText(workflow, workItemType)
+      : null
   const versionId = workflow?.published?.id
   const version = useQuery({
     queryKey: ['workflow-version', versionId],
@@ -113,18 +126,28 @@ export function LaunchForm({
       <label>
         Workflow
         <select value={workflow?.key ?? ''} onChange={(e) => setWorkflowKey(e.target.value)}>
-          {launchable.map((w) => (
-            <option key={w.key} value={w.key}>
-              {w.name ?? w.key} · v{w.published!.version}
-            </option>
-          ))}
+          {groups.length > 1
+            ? groups.map((g) => (
+                <optgroup key={g.fit} label={g.label}>
+                  {g.workflows.map(workflowOption)}
+                </optgroup>
+              ))
+            : launchable.map(workflowOption)}
         </select>
       </label>
+      {mismatch && (
+        <p className="hint workflow-mismatch" role="status">
+          {mismatch}
+        </p>
+      )}
       <ErrorMessage error={workflows.error ?? version.error} />
       {workflows.data && launchable.length === 0 && (
         <p className="muted small">No hay workflows publicados.</p>
       )}
       {model?.description && <p className="hint">{model.description}</p>}
+      {model && model.inputs.length === 0 && (
+        <p className="hint">No pide datos: usa el título y la descripción del trabajo.</p>
+      )}
       <label>
         Repositorio
         <select value={repository?.id ?? ''} onChange={(e) => setRepositoryId(e.target.value)}>
@@ -327,6 +350,12 @@ function AgentFields({
 }
 
 /** Publicados y sin archivar, con `adhoc` el primero. */
+const workflowOption = (w: WorkflowSummary) => (
+  <option key={w.key} value={w.key}>
+    {w.name ?? w.key} · v{w.published!.version}
+  </option>
+)
+
 function launchableWorkflows(all: WorkflowSummary[]): WorkflowSummary[] {
   return all
     .filter((w) => w.published != null && w.archivedAt == null)
