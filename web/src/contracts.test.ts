@@ -670,6 +670,7 @@ const WORKFLOW_OVERVIEW: Keys<WorkflowOverview> = {
   inputs: true,
   delivers: true,
   readOnly: true,
+  workItemTypes: true,
 }
 const WORKFLOW_VIEW: Keys<WorkflowView> = { workflow: true, versions: true }
 const DEFINITION_DETAIL: Keys<DefinitionDetail> = {

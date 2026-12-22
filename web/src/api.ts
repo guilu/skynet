@@ -1041,6 +1041,8 @@ export interface WorkflowOverview {
   delivers: boolean
   /** Ningún agente puede cambiar el repositorio. */
   readOnly: boolean
+  /** Tipos de trabajo para los que sirve (TW-A); vacía, para cualquiera. */
+  workItemTypes: WorkItemType[]
 }
 
 export interface WorkflowView {
