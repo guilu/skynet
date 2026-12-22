@@ -38,7 +38,8 @@ class WorkflowOverviewTest {
     assertThat(overview.inputs()).isEmpty();
     assertThat(overview.delivers()).isTrue();
     assertThat(overview.readOnly()).isFalse();
-    assertThat(overview.workItemTypes()).containsExactly(WorkItemType.FEATURE, WorkItemType.REFACTOR);
+    assertThat(overview.workItemTypes())
+        .containsExactly(WorkItemType.FEATURE, WorkItemType.REFACTOR);
   }
 
   @Test
@@ -65,7 +66,8 @@ class WorkflowOverviewTest {
   @Test
   void maintenanceWorkflowsSuitAnyWorkItem() throws IOException {
     assertThat(seed("conocer-repositorio").workItemTypes()).isEmpty();
-    assertThat(seed("revisar-codigo").workItemTypes()).containsExactly(WorkItemType.SECURITY_REVIEW);
+    assertThat(seed("revisar-codigo").workItemTypes())
+        .containsExactly(WorkItemType.SECURITY_REVIEW);
   }
 
   @Test

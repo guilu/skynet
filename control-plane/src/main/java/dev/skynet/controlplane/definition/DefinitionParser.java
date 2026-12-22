@@ -1242,8 +1242,8 @@ public final class DefinitionParser {
         error(
             fields.get("guide").key(),
             path + ".guide",
-            "Una fase `verification` lleva `judge` o `guide`, no los dos: ponlos en dos fases, p. ej."
-                + " `juzgar` y `guia` detrás");
+            "Una fase `verification` lleva `judge` o `guide`, no los dos: ponlos en dos fases, p."
+                + " ej. `juzgar` y `guia` detrás");
       } else if (judge == null) {
         judge = guide;
       }
@@ -1347,8 +1347,8 @@ public final class DefinitionParser {
               path + "." + key,
               "`"
                   + key
-                  + "` solo vale en fases `agent`, `command`, `parallel` o `verification`: comprueba"
-                  + " el worktree que dejan");
+                  + "` solo vale en fases `agent`, `command`, `parallel` o `verification`:"
+                  + " comprueba el worktree que dejan");
         }
         return List.of();
       }
@@ -1645,8 +1645,8 @@ public final class DefinitionParser {
         warning(
             entry.value(),
             "workItemTypes",
-            "`workItemTypes` está vacía: el workflow sirve para cualquier tipo de trabajo; quítala o"
-                + " di sus tipos");
+            "`workItemTypes` está vacía: el workflow sirve para cualquier tipo de trabajo; quítala"
+                + " o di sus tipos");
       }
       return List.copyOf(types);
     }
@@ -3004,7 +3004,8 @@ public final class DefinitionParser {
             path,
             "`"
                 + revise
-                + "` no va antes de esta puerta: `revise` tiene que ser una fase de la que depende");
+                + "` no va antes de esta puerta: `revise` tiene que ser una fase de la que"
+                + " depende");
       } else if (target.stage().type() != StageType.AGENT) {
         error(
             reviseEntry.value(),
@@ -3606,8 +3607,8 @@ public final class DefinitionParser {
                 + stage.id()
                 + "` depende de varias fases con worktree ("
                 + String.join(", ", agentDeps)
-                + "): indica con `workspaceFrom` cuál continúa, o pon `workspace: isolated-worktree`"
-                + " para empezar un worktree nuevo");
+                + "): indica con `workspaceFrom` cuál continúa, o pon `workspace:"
+                + " isolated-worktree` para empezar un worktree nuevo");
       }
     }
 

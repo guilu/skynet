@@ -10,11 +10,11 @@ import dev.skynet.controlplane.definition.StageDefinition.ChildDefinition;
 import dev.skynet.controlplane.definition.StageDefinition.Dependency;
 import dev.skynet.controlplane.definition.StageDefinition.Retry;
 import dev.skynet.controlplane.definition.StageDefinition.Risk;
+import dev.skynet.controlplane.workitem.WorkItemType;
 import dev.skynet.protocol.AgentFailure;
 import dev.skynet.protocol.runner.VerificationCheck;
 import java.math.BigDecimal;
 import java.time.Duration;
-import dev.skynet.controlplane.workitem.WorkItemType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -1759,12 +1759,12 @@ class DefinitionParserTest {
             "A la guía le falta `path`: dónde están, p. ej. `path: \"docs/tests/probar-*.md\"`",
             "`ifMissing: quizas` no se conoce. Admite: fail, skip",
             "No hay ningún agente `nadie` en `agents`",
-            "Una fase `verification` lleva `judge` o `guide`, no los dos: ponlos en dos fases, p. ej."
-                + " `juzgar` y `guia` detrás");
+            "Una fase `verification` lleva `judge` o `guide`, no los dos: ponlos en dos fases, p."
+                + " ej. `juzgar` y `guia` detrás");
     assertThat(messages(parsed, Severity.WARNING))
         .contains(
-            "`lector` va en `permissionMode: plan` (solo lectura): no podrá ejecutar los pasos de la"
-                + " guía. Dale `dontAsk` o `acceptEdits`");
+            "`lector` va en `permissionMode: plan` (solo lectura): no podrá ejecutar los pasos de"
+                + " la guía. Dale `dontAsk` o `acceptEdits`");
   }
 
   @Test
