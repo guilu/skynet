@@ -1,5 +1,6 @@
-import { FileText, GitPullRequest, Hand, Layers, Lock, Scale } from 'lucide-react'
+import { FileText, GitPullRequest, Hand, Layers, Lock, Scale, Tag } from 'lucide-react'
 import type { WorkflowOverview } from '../../api'
+import { typeNames } from '../launch/workflowFit'
 
 /** Nombre y monograma de cada proveedor; los desconocidos, con su clave y su inicial. */
 const PROVIDERS: Record<string, { name: string; mono: string }> = {
@@ -14,7 +15,7 @@ export const providerInfo = (provider: string) =>
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** Las etiquetas de la tarjeta: fases, aprobaciones, jueces, entrega, solo lectura y datos. */
+/** Las etiquetas de la tarjeta: fases, aprobaciones, jueces, entrega, solo lectura, datos y tipos. */
 export function overviewChips(o: WorkflowOverview): { icon: typeof Layers; text: string }[] {
   const chips: { icon: typeof Layers; text: string }[] = []
   const stages = plural(o.stages, 'fase', 'fases')
@@ -28,5 +29,7 @@ export function overviewChips(o: WorkflowOverview): { icon: typeof Layers; text:
   if (o.readOnly) chips.push({ icon: Lock, text: 'Solo lee' })
   if (o.inputs.length > 0)
     chips.push({ icon: FileText, text: `Pide ${plural(o.inputs.length, 'dato', 'datos')}` })
+  const types = o.workItemTypes ?? []
+  if (types.length > 0) chips.push({ icon: Tag, text: `Para ${typeNames(types)}` })
   return chips
 }

@@ -279,6 +279,7 @@ export function WorkItemPage() {
         ) : (
           <LaunchForm
             workItemId={workItemId}
+            workItemType={item.data?.type}
             repositories={repos.data ?? []}
             defaultRepositoryId={item.data?.repositoryId}
           />
