@@ -483,6 +483,38 @@
     background: var(--bg);
   }
 
+  /* Barra de scroll fina con el color de resaltado del tema, en toda la web.
+     Las piezas que la ocultan (scrollbar-width: none) siguen ganando. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--primary) transparent;
+  }
+
+  /* Navegadores sin scrollbar-color (Safari antiguo): la misma barra con -webkit- */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--primary);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--primary-shade);
+    }
+
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+  }
+
   body {
     margin: 0;
     color: var(--fg);
