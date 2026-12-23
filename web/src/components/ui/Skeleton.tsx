@@ -54,7 +54,7 @@ export function TableSkeleton({
 /** Esqueleto de tarjetas en rejilla (repositorios, workflows). */
 export function CardsSkeleton({ label, count = 2 }: { label: string; count?: number }) {
   return (
-    <div className="repo-grid">
+    <div className="skeleton-grid">
       <Loading label={label} />
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="card skeleton-card">
