@@ -113,7 +113,7 @@ test('«Reintentar fase» en una ejecución fallida la termina «Completada»', 
   await progress.getByRole('button', { name: /^2\. comprobar:/ }).click()
   const detail = progress.locator('.step-detail')
   // La fase que falló ofrece reintentarse, con su alcance.
-  await detail.getByRole('button', { name: 'Reintentar fase' }).click()
+  await detail.getByRole('button', { name: 'Reintentar fase (será el intento 2)' }).click()
   const confirm = detail.getByRole('group', { name: 'Confirmar el reintento' })
   await expect(confirm).toContainText('Se reintenta comprobar (intento 2)')
   await expect(confirm).toContainText('Después vuelven a lanzarse cerrar')
@@ -138,7 +138,6 @@ test('«Reintentar fase» en una ejecución fallida la termina «Completada»', 
     ['cerrar', 2, 'SUCCEEDED'],
   ])
   await progress.getByRole('button', { name: /^2\. comprobar:/ }).click()
-  await expect(detail).toContainText('intento 2')
-  await expect(detail).toContainText('lo pidió admin')
-  await expect(detail.getByRole('button', { name: 'Reintentar fase' })).toHaveCount(0)
+  await expect(detail.getByRole('button', { name: /^Intento 2/ })).toContainText('lo pidió admin')
+  await expect(detail.getByRole('button', { name: /^Reintentar fase/ })).toHaveCount(0)
 })

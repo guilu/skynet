@@ -32,7 +32,8 @@ export function StageRetry({ stage, run }: { stage: StageRun; run: Run }) {
       <div className="stage-retry">
         <Button variant="secondary" onClick={() => setConfirming(true)}>
           <Icon name="retry" size={16} strokeWidth={2.75} />
-          Reintentar fase
+          Reintentar fase{' '}
+          <span className="stage-retry-next">(será el intento {stage.attempt + 1})</span>
         </Button>
       </div>
     )

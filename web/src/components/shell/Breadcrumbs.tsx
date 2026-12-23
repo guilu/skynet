@@ -13,7 +13,7 @@ interface Crumb {
 /**
  * Migas de la barra superior, sacadas de la ruta y encabezadas por el área (FS-A). Los nombres de
  * proyecto, trabajo y ejecución salen de las mismas consultas que usa la página, así que no
- * cuestan peticiones de más. Una ejecución cuelga de su trabajo como «Intento N» (FS-E). En el móvil solo se ve «‹ padre», o la sección si no hay padre.
+ * cuestan peticiones de más. Una ejecución cuelga de su trabajo como «Ejecución N» (FS-E; en el trabajo, «Intento N»). En el móvil solo se ve «‹ padre», o la sección si no hay padre.
  */
 export function Breadcrumbs() {
   const { pathname } = useLocation()
@@ -73,7 +73,7 @@ export function Breadcrumbs() {
         label: run.data?.workItemKey ?? 'Trabajo',
         to: run.data ? `/work-items/${run.data.workItemId}` : undefined,
       },
-      { label: attempt ? `Intento ${attempt.number}` : 'Intento' },
+      { label: attempt ? `Ejecución ${attempt.number}` : 'Ejecución' },
     ]
   else if (approvalId)
     crumbs = [{ label: 'Aprobaciones', to: '/approvals' }, { label: 'Aprobación' }]

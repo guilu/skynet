@@ -121,9 +121,9 @@ describe('Página del trabajo (FS-E)', () => {
       },
     )
     renderAt('/runs/run-2', <App />)
-    expect(await screen.findByText('Intento 2 de')).toBeInTheDocument()
+    expect(await screen.findByText('Ejecución 2 de')).toBeInTheDocument()
     const crumbs = screen.getByRole('navigation', { name: 'Migas' })
-    expect(within(crumbs).getByText('Intento 2')).toHaveAttribute('aria-current', 'page')
+    expect(within(crumbs).getByText('Ejecución 2')).toHaveAttribute('aria-current', 'page')
     expect(within(crumbs).getByRole('link', { name: 'TKM-1' })).toHaveAttribute(
       'href',
       `/work-items/${id}`,
