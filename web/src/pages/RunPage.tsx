@@ -255,6 +255,7 @@ export function RunPage() {
                 <RunProgress
                   run={run.data}
                   spans={spans}
+                  events={events}
                   now={now}
                   selectedAgentId={agent?.id}
                   onSelectAgent={selectAgent}

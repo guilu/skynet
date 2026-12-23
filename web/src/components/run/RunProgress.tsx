@@ -1,6 +1,6 @@
-import { lazy, Suspense, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { AgentRun, Run, StageRun } from '../../api'
+import type { AgentRun, Run, StageRun, StoredEvent } from '../../api'
 import { formatDuration, statusLabel } from '../../format'
 import { cn } from '../../lib/cn'
 import { StatusBadge } from '../StatusBadge'
@@ -15,9 +15,10 @@ import { StageRetry } from './StageRetry'
 import { StageGuide } from './StageGuide'
 import { StageJudge } from './StageJudge'
 import { StageFindings } from './StageFindings'
+import { AttemptBox, AttemptLines, ConfigCallout } from './StageAttempts'
+import { attemptStory, type AttemptStory } from './attemptStory'
 import { ACTIVE, stageActivity, stepState, WAITING } from './stageState'
 import {
-  attemptOf,
   checkStates,
   earlierAttempts,
   FAILURE_LABEL,
@@ -71,6 +72,7 @@ function useProgressView(): [ProgressView, (view: ProgressView) => void] {
 export function RunProgress({
   run,
   spans,
+  events = [],
   now,
   selectedAgentId,
   onSelectAgent,
@@ -78,6 +80,8 @@ export function RunProgress({
 }: {
   run: Run
   spans: Span[]
+  /** Eventos de la ejecución: de ellos sale lo que pasó en cada intento. */
+  events?: StoredEvent[]
   now: number
   selectedAgentId: string | undefined
   onSelectAgent: (agentId: string) => void
@@ -95,6 +99,15 @@ export function RunProgress({
   const open = stages.find((s) => s.stageKey === openKey)
   const openSpan = spans.find((s) => s.id === open?.id)
   const earlier = open ? earlierAttempts(open, run) : []
+  // Lo que pasó en cada intento de la fase abierta; el último, abierto, y los demás plegados.
+  const stories = new Map<string, AttemptStory>(
+    run.stages
+      .filter((s) => s.stageKey === open?.stageKey)
+      .map((s) => [s.id, attemptStory(s, events)]),
+  )
+  const [unfolded, setUnfolded] = useState<Record<string, boolean>>({})
+  const isUnfolded = (stage: StageRun) => unfolded[stage.id] ?? stage.id === open?.id
+  const toggle = (stage: StageRun) => setUnfolded((u) => ({ ...u, [stage.id]: !isUnfolded(stage) }))
   const [view, setView] = useProgressView()
   const narrow = useMediaQuery('(max-width: 720px)')
   const canGraph = !narrow && stages.length > 1
@@ -108,6 +121,97 @@ export function RunProgress({
     setPeek(null)
     if (!stage.agents.some((a) => a.id === selectedAgentId)) onOpenStage(stage.agents.at(-1)!.id)
   }
+
+  // Lo del intento que se ve: qué pasó, sus comprobaciones, su juez y sus agentes.
+  const current: ReactNode = open && (
+    <>
+      <AttemptLines stage={open} story={stories.get(open.id)!} run={run} />
+      {open.checks.length > 0 && <StageChecks checks={checkStates(open)} />}
+      {open.judge &&
+        (open.judge.guide ? <StageGuide judge={open.judge} /> : <StageJudge judge={open.judge} />)}
+      {((open.judge && !open.judge.guide) || open.type === 'github-check') && (
+        <StageFindings key={open.id} runId={run.id} stage={open} />
+      )}
+      {open.type === 'human-approval' ? (
+        <GateDetail stage={open} />
+      ) : open.agents.length === 0 ? (
+        <p className="muted small">
+          {open.type === 'conditional'
+            ? 'Esta fase solo evalúa su condición.'
+            : 'Esta fase no tiene agentes.'}
+        </p>
+      ) : (
+        <ul className="step-agents">
+          {openSpan?.children.map((span) => {
+            const agent = open.agents.find((a) => a.id === span.id)!
+            return (
+              <li key={span.id}>
+                <button
+                  type="button"
+                  className="step-agent"
+                  aria-label={`${span.label} ${span.detail}, ${statusLabel(span.status)}, ${formatDuration(spanDuration(span, now))}`}
+                  aria-current={span.id === selectedAgentId ? 'true' : undefined}
+                  onClick={() => onSelectAgent(span.id)}
+                >
+                  <span>
+                    {span.label} <span className="muted small">{span.detail}</span>
+                  </span>
+                  <StatusBadge status={span.status} />
+                  <span className="step-time">{formatDuration(spanDuration(span, now))}</span>
+                </button>
+                {agent.failure && agent.status === 'FAILED' && (
+                  <p className="muted small agent-origin">Falló: {FAILURE_LABEL[agent.failure]}</p>
+                )}
+                {agent.provider === 'command' && agent.exitCode != null && (
+                  <p className="muted small agent-origin">Código de salida {agent.exitCode}</p>
+                )}
+                {outputSummary(agent.structuredOutput) && (
+                  <p className="muted small agent-origin">
+                    Salida: {outputSummary(agent.structuredOutput)}
+                  </p>
+                )}
+                {agent.kind !== 'START' && agent.parentAgentRunId && (
+                  <p className="muted small agent-origin">
+                    {ORIGIN[agent.kind]}{' '}
+                    <Link to={`/agent-runs/${agent.parentAgentRunId}`}>
+                      agente {agent.parentAgentRunId.slice(0, 8)}
+                    </Link>
+                  </p>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
+  )
+  // Con varios intentos, cada uno en su caja: el último arriba.
+  const attemptBoxes: ReactNode = open && (
+    <div className="attempts">
+      {[open, ...[...earlier].reverse()].map((attempt) => (
+        <AttemptBox
+          key={attempt.id}
+          stage={attempt}
+          story={stories.get(attempt.id)!}
+          open={isUnfolded(attempt)}
+          onToggle={() => toggle(attempt)}
+          now={now}
+        >
+          {attempt === open ? (
+            current
+          ) : (
+            <EarlierAttempt
+              attempt={attempt}
+              story={stories.get(attempt.id)!}
+              run={run}
+              selectedAgentId={selectedAgentId}
+              onSelectAgent={onSelectAgent}
+            />
+          )}
+        </AttemptBox>
+      ))}
+    </div>
+  )
 
   return (
     <section className="card run-progress" aria-labelledby="run-progress-title">
@@ -176,13 +280,8 @@ export function RunProgress({
                   <RiskPill risk={open.risk} />
                 </>
               )}
-              {open.attempt > 1 && (
-                <span className="muted small">
-                  {' '}
-                  intento {open.attempt}
-                  {attemptOf(open)}
-                  {open.retriedBy && ` · lo pidió ${open.retriedBy}`}
-                </span>
+              {earlier.length > 0 && (
+                <span className="muted small"> · {earlier.length + 1} intentos</span>
               )}
               {open.agent && <span className="muted small"> · agente {open.agent}</span>}
               {timeLimitNote(open) && <span className="muted small"> · {timeLimitNote(open)}</span>}
@@ -201,6 +300,7 @@ export function RunProgress({
             )}
             <StageRetry key={open.id} stage={open} run={run} />
             <StageQuotaSkip stage={open} run={run} />
+            {stories.get(open.id) && <ConfigCallout stage={open} story={stories.get(open.id)!} />}
             {open.reads.length > 0 && (
               <p className="muted small">
                 Recibe{' '}
@@ -212,78 +312,7 @@ export function RunProgress({
                 ))}
               </p>
             )}
-            {open.checks.length > 0 && <StageChecks checks={checkStates(open)} />}
-            {open.judge &&
-              (open.judge.guide ? (
-                <StageGuide judge={open.judge} />
-              ) : (
-                <StageJudge judge={open.judge} />
-              ))}
-            {((open.judge && !open.judge.guide) || open.type === 'github-check') && (
-              <StageFindings key={open.id} runId={run.id} stage={open} />
-            )}
-            {earlier.length > 0 && (
-              <EarlierAttempts
-                attempts={earlier}
-                selectedAgentId={selectedAgentId}
-                onSelectAgent={onSelectAgent}
-              />
-            )}
-            {open.type === 'human-approval' ? (
-              <GateDetail stage={open} />
-            ) : open.agents.length === 0 ? (
-              <p className="muted small">
-                {open.type === 'conditional'
-                  ? 'Esta fase solo evalúa su condición.'
-                  : 'Esta fase no tiene agentes.'}
-              </p>
-            ) : (
-              <ul className="step-agents">
-                {openSpan?.children.map((span) => {
-                  const agent = open.agents.find((a) => a.id === span.id)!
-                  return (
-                    <li key={span.id}>
-                      <button
-                        type="button"
-                        className="step-agent"
-                        aria-label={`${span.label} ${span.detail}, ${statusLabel(span.status)}, ${formatDuration(spanDuration(span, now))}`}
-                        aria-current={span.id === selectedAgentId ? 'true' : undefined}
-                        onClick={() => onSelectAgent(span.id)}
-                      >
-                        <span>
-                          {span.label} <span className="muted small">{span.detail}</span>
-                        </span>
-                        <StatusBadge status={span.status} />
-                        <span className="step-time">{formatDuration(spanDuration(span, now))}</span>
-                      </button>
-                      {agent.failure && agent.status === 'FAILED' && (
-                        <p className="muted small agent-origin">
-                          Falló: {FAILURE_LABEL[agent.failure]}
-                        </p>
-                      )}
-                      {agent.provider === 'command' && agent.exitCode != null && (
-                        <p className="muted small agent-origin">
-                          Código de salida {agent.exitCode}
-                        </p>
-                      )}
-                      {outputSummary(agent.structuredOutput) && (
-                        <p className="muted small agent-origin">
-                          Salida: {outputSummary(agent.structuredOutput)}
-                        </p>
-                      )}
-                      {agent.kind !== 'START' && agent.parentAgentRunId && (
-                        <p className="muted small agent-origin">
-                          {ORIGIN[agent.kind]}{' '}
-                          <Link to={`/agent-runs/${agent.parentAgentRunId}`}>
-                            agente {agent.parentAgentRunId.slice(0, 8)}
-                          </Link>
-                        </p>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            {earlier.length === 0 ? current : attemptBoxes}
           </div>
         )}
       </nav>
@@ -295,43 +324,46 @@ export function RunProgress({
 }
 
 /**
- * Los intentos que fallaron antes del que se ve, con por qué fallaron y sus agentes, que siguen
- * abriéndose en la conversación y el inspector.
+ * Un intento anterior, al desplegarlo: lo que pasó, sus comprobaciones si alguna no pasó y sus
+ * agentes, que siguen abriéndose en la conversación y el inspector.
  */
-function EarlierAttempts({
-  attempts,
+function EarlierAttempt({
+  attempt,
+  story,
+  run,
   selectedAgentId,
   onSelectAgent,
 }: {
-  attempts: StageRun[]
+  attempt: StageRun
+  story: AttemptStory
+  run: Run
   selectedAgentId: string | undefined
   onSelectAgent: (agentId: string) => void
 }) {
+  const checks = checkStates(attempt)
   return (
-    <div className="stage-attempts small">
-      <p className="muted">Intentos anteriores</p>
-      <ul>
-        {attempts.map((attempt) => (
-          <li key={attempt.id}>
-            Intento {attempt.attempt} <StatusBadge status={attempt.status} />
-            {failureOf(attempt) && <span className="muted"> · {failureOf(attempt)}</span>}
-            {attempt.agents.map((agent) => (
-              <span key={agent.id}>
-                {' · '}
-                <button
-                  type="button"
-                  className="btn-link"
-                  aria-current={agent.id === selectedAgentId ? 'true' : undefined}
-                  onClick={() => onSelectAgent(agent.id)}
-                >
-                  ver {agent.childKey ?? 'el agente'}
-                </button>
-              </span>
-            ))}
-          </li>
+    <>
+      <AttemptLines stage={attempt} story={story} run={run} />
+      {!story.error && failureOf(attempt) && (
+        <p className="muted small">Falló: {failureOf(attempt)}</p>
+      )}
+      {checks.some((c) => c.state === 'failed') && <StageChecks checks={checks} />}
+      <p className="small attempt-agents">
+        {attempt.agents.map((agent, i) => (
+          <span key={agent.id}>
+            {i > 0 && ' · '}
+            <button
+              type="button"
+              className="btn-link"
+              aria-current={agent.id === selectedAgentId ? 'true' : undefined}
+              onClick={() => onSelectAgent(agent.id)}
+            >
+              ver {agent.childKey ?? 'el agente'}
+            </button>
+          </span>
         ))}
-      </ul>
-    </div>
+      </p>
+    </>
   )
 }
 

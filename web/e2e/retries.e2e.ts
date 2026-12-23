@@ -92,9 +92,15 @@ test('un fallo pasajero se reintenta desde el worktree de su dependencia', async
   await expect(progress.getByRole('button', { name: /^\d\. / })).toHaveCount(2)
   await progress.getByRole('button', { name: /^2\. ensucia:/ }).click()
   const detail = progress.locator('.step-detail')
-  await expect(detail).toContainText('intento 2 de 2')
-  await expect(detail).toContainText('Intentos anteriores')
-  await expect(detail).toContainText('terminó con error')
+  // Cada intento en su caja: el 2 abierto y el 1 plegado con su motivo.
+  await expect(detail).toContainText('2 intentos')
+  await expect(detail.getByRole('button', { name: /^Intento 2/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  const first = detail.getByRole('button', { name: /^Intento 1/ })
+  await expect(first).toHaveAttribute('aria-expanded', 'false')
+  await expect(first).toContainText('terminó con error')
 })
 
 test('un fallo que no está en `on` no se reintenta', async ({ page }) => {

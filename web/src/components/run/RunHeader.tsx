@@ -119,7 +119,7 @@ export function RunHeader({
         <HeroBadge tone={tone} icon={statusIcon(run.status, tone)} />
         <div className="hero-body">
           <div className="hero-top">
-            {attempt && <span className="run-attempt">Intento {attempt.number} de</span>}
+            {attempt && <span className="run-attempt">Ejecución {attempt.number} de</span>}
             {run.workItemKey && (
               <Link className="run-key" to={`/work-items/${run.workItemId}`}>
                 {run.workItemKey}
