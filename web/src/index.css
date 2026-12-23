@@ -974,6 +974,13 @@
 
   .topbar {
     grid-area: top;
+    /*
+     * Alto fijo, el de --topbar-h: la barra lateral mide 100dvh menos ese valor. Si la barra
+     * creciera un par de píxeles (p. ej. el ⌘ del buscador con otra fuente en el Mac), la página
+     * pasaría de la ventana y saldría una barra de scroll sin nada que ver.
+     */
+    box-sizing: border-box;
+    height: var(--topbar-h);
     display: flex;
     align-items: center;
     gap: var(--space-3);
