@@ -7,22 +7,27 @@ import { REACT } from '../companion/reactions'
 
 /**
  * Crear un trabajo: lo que quieres conseguir. Desde un proyecto, en ese proyecto; desde Inicio
- * (FS-C), se elige primero el proyecto. Con varios repositorios se elige en cuál se trabaja
+ * (FS-C) y desde Trabajos, se elige el proyecto bajo el título. Con varios repositorios se elige en cuál se trabaja
  * (FS-B); con uno solo, el servidor lo pone él, y sin elegir se quedará con el del primer
  * lanzamiento.
  */
 export function NewWorkItemForm({
   projectId: fixedProject,
   projects = [],
+  initialProjectId,
   onDone,
 }: {
   /** El proyecto del trabajo; sin él, se elige entre `projects`. */
   projectId?: string
   projects?: Project[]
+  /** El proyecto que sale elegido al abrir (p. ej. el del filtro de Trabajos). */
+  initialProjectId?: string
   onDone: (item: WorkItem) => void
 }) {
   const queryClient = useQueryClient()
-  const [chosenProject, setChosenProject] = useState(projects[0]?.id ?? '')
+  const [chosenProject, setChosenProject] = useState(
+    projects.find((p) => p.id === initialProjectId)?.id ?? projects[0]?.id ?? '',
+  )
   const projectId = fixedProject ?? chosenProject
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -55,6 +60,10 @@ export function NewWorkItemForm({
 
   return (
     <form className="form" onSubmit={submit}>
+      <label>
+        Título
+        <input value={title} onChange={(e) => setTitle(e.target.value)} required />
+      </label>
       {fixedProject == null && (
         <label>
           Proyecto
@@ -74,10 +83,6 @@ export function NewWorkItemForm({
           </select>
         </label>
       )}
-      <label>
-        Título
-        <input value={title} onChange={(e) => setTitle(e.target.value)} required />
-      </label>
       <label>
         Tipo
         <select value={type} onChange={(e) => setType(e.target.value as WorkItemType)}>
