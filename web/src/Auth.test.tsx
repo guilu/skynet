@@ -41,6 +41,29 @@ describe('login', () => {
     expect((login[1]!.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('token-csrf')
   })
 
+  it('Enter en la contraseña entra sin pulsar «Entrar»', async () => {
+    const routes = mockFetch({
+      '/actuator/health': { status: 'UP' },
+      'POST /api/auth/login': { username: 'admin' },
+    })
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === '/api/auth/session' ? unauthorized() : routes(input, init),
+    )
+    vi.stubGlobal('fetch', fetch)
+
+    renderAt('/', <App />)
+    fireEvent.change(await screen.findByLabelText('Usuario'), { target: { value: 'admin' } })
+    const password = screen.getByLabelText('Contraseña')
+    fireEvent.change(password, { target: { value: 'secreto' } })
+    fireEvent.keyDown(password, { key: 'Enter' })
+
+    await waitFor(() =>
+      expect(fetch.mock.calls.some(([url]) => url === '/api/auth/login')).toBe(true),
+    )
+    const login = fetch.mock.calls.find(([url]) => url === '/api/auth/login')!
+    expect(JSON.parse(login[1]!.body as string)).toEqual({ username: 'admin', password: 'secreto' })
+  })
+
   it('Skyny se tapa los ojos con la contraseña y mira de reojo si se muestra', async () => {
     vi.stubGlobal(
       'fetch',
