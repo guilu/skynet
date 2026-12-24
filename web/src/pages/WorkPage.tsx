@@ -60,8 +60,8 @@ export function WorkPage() {
         <div className="page-title">
           <h1>Trabajos</h1>
           <p className="muted">
-            Lo que quieres conseguir. Cada trabajo se consigue con un workflow, y cada ejecución es
-            un intento.
+            Lo que quieres conseguir. Cada trabajo se consigue con un workflow, en una o más
+            ejecuciones.
           </p>
         </div>
         <div className="page-actions">

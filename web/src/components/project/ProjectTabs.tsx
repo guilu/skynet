@@ -38,7 +38,7 @@ export function ProjectRuns({ projectId }: { projectId: string }) {
             label="Ejecuciones del proyecto"
             empty={
               <EmptyState icon={CirclePlay} title="Aún no hay ejecuciones.">
-                <p>Cada ejecución es un intento de conseguir un trabajo con un workflow.</p>
+                <p>Cada ejecución es una pasada de un workflow para conseguir un trabajo.</p>
               </EmptyState>
             }
           />
@@ -89,7 +89,7 @@ const CHANGE_COLUMNS: Column<ChangeView>[] = [
   },
   {
     id: 'run',
-    header: 'Intento',
+    header: 'Ejecución',
     cell: (c) => <Link to={`/runs/${c.workflowRunId}`}>Ver ejecución</Link>,
   },
   { id: 'updated', header: 'Actualizada', cell: (c) => formatDateTime(c.updatedAt) },

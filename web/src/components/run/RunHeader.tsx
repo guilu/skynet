@@ -147,11 +147,12 @@ export function RunHeader({
           <h1>{run.workItemTitle ?? 'Ejecución'}</h1>
           <ul className="hero-chips" aria-label="Detalles de la ejecución">
             {run.workflow && (
-              <Chip icon="workflows" label="Workflow">
-                <Link to={`/workflows/${encodeURIComponent(run.workflow.key)}`}>
-                  {run.workflow.name ?? run.workflow.key}
-                </Link>{' '}
-                v{run.workflow.version}
+              <Chip
+                icon="workflows"
+                label="Workflow"
+                to={`/workflows/${encodeURIComponent(run.workflow.key)}`}
+              >
+                {run.workflow.name ?? run.workflow.key} v{run.workflow.version}
               </Chip>
             )}
             <Chip icon="runners" label="Runner">
@@ -310,12 +311,36 @@ function HeroBadge({ tone, icon }: { tone: StatusTone; icon: IconName }) {
   )
 }
 
-function Chip({ icon, label, children }: { icon: IconName; label: string; children: ReactNode }) {
-  return (
-    <li className="chip" title={label}>
+/** Un dato de la ejecución en un chip; con `to`, el chip entero es un enlace y se ve de color. */
+function Chip({
+  icon,
+  label,
+  to,
+  children,
+}: {
+  icon: IconName
+  label: string
+  to?: string
+  children: ReactNode
+}) {
+  const body = (
+    <>
       <Icon name={icon} size={18} strokeWidth={2.25} />
       <span className="visually-hidden">{label}: </span>
       {children}
+    </>
+  )
+  if (to)
+    return (
+      <li>
+        <Link className="chip chip-link" to={to} title={`Ir al ${label.toLowerCase()}`}>
+          {body}
+        </Link>
+      </li>
+    )
+  return (
+    <li className="chip" title={label}>
+      {body}
     </li>
   )
 }

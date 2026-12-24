@@ -60,7 +60,7 @@ const COLUMNS: Column<ChangeView>[] = [
   },
   {
     id: 'run',
-    header: 'Intento',
+    header: 'Ejecución',
     cell: (c) => <Link to={`/runs/${c.workflowRunId}`}>Ver ejecución</Link>,
   },
   { id: 'updated', header: 'Actualizada', cell: (c) => formatDateTime(c.updatedAt) },

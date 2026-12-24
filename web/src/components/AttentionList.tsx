@@ -16,7 +16,7 @@ export interface Alert {
   status: string
   /** Iconos de barras (pausa) que se ven mejor rellenos. */
   filled?: boolean
-  /** Lo que se hace al abrirlo («Revisar», «Ver intentos»): se ve como botón en vez del estado. */
+  /** Lo que se hace al abrirlo («Revisar», «Ver ejecuciones»): se ve como botón en vez del estado. */
   action?: string
 }
 

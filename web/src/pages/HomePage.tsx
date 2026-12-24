@@ -231,7 +231,7 @@ const where = (project: string, repository: string | null) =>
 
 /**
  * Lo que necesita tu intervención: aprobaciones pendientes (con su proyecto, repositorio e
- * intento), trabajos atascados (el último intento falló) con lo gastado sin resultado, agentes
+ * intento), trabajos atascados (la última ejecución falló) con lo gastado sin resultado, agentes
  * sin respuesta, runners sin latido, proveedores sin runner y cuotas casi agotadas.
  */
 function attentionItems(
@@ -244,7 +244,7 @@ function attentionItems(
   return [
     ...approvals.map((a) => {
       const w = byId.get(a.origin.workItem.id)
-      const attempt = w && w.attempts > 0 ? [`intento ${w.attempts}`] : []
+      const attempt = w && w.attempts > 0 ? [`ejecución ${w.attempts}`] : []
       return {
         key: `approval-${a.id}`,
         to: `/approvals/${a.id}`,
@@ -268,13 +268,13 @@ function attentionItems(
         to: `/work-items/${w.id}`,
         icon: 'circle-error' as const,
         tone: 'bad' as const,
-        title: `${w.key} · ${w.title}: el último intento falló`,
+        title: `${w.key} · ${w.title}: la última ejecución falló`,
         detail: [
           where(w.projectName, w.repositoryName),
           attemptsLine(w) + (w.costUsd != null ? ' gastados sin resultado' : ''),
         ].join(' · '),
         status: 'Atascado',
-        action: 'Ver intentos',
+        action: 'Ver ejecuciones',
       })),
     ...data.unresponsiveAgents.map((a) => ({
       key: `agent-${a.agentRunId}`,
@@ -391,7 +391,7 @@ function activity(runs: Run[], changes: ChangeView[]): ActivityEntry[] {
           ...base,
           icon: 'circle-error',
           tone: 'bad',
-          text: 'tiene un intento fallido',
+          text: 'tiene una ejecución fallida',
           detail: workflow ?? '',
           at: r.finishedAt ?? r.createdAt,
         }
@@ -400,7 +400,7 @@ function activity(runs: Run[], changes: ChangeView[]): ActivityEntry[] {
           ...base,
           icon: 'status-ok',
           tone: 'ok',
-          text: 'terminó un intento',
+          text: 'terminó una ejecución',
           detail: workflow ?? '',
           at: r.finishedAt ?? r.createdAt,
         }
@@ -409,7 +409,7 @@ function activity(runs: Run[], changes: ChangeView[]): ActivityEntry[] {
           ...base,
           icon: 'status-cancelled',
           tone: 'bad',
-          text: 'canceló un intento',
+          text: 'canceló una ejecución',
           detail: workflow ?? '',
           at: r.finishedAt ?? r.createdAt,
         }
@@ -417,7 +417,7 @@ function activity(runs: Run[], changes: ChangeView[]): ActivityEntry[] {
         ...base,
         icon: 'play',
         tone: 'active',
-        text: workflow ? `empezó con «${workflow}»` : 'empezó un intento',
+        text: workflow ? `empezó con «${workflow}»` : 'empezó una ejecución',
         detail: r.workItemTitle ?? '',
         at: r.startedAt ?? r.createdAt,
       }

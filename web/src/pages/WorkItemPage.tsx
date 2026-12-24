@@ -23,15 +23,17 @@ import { LinesSkeleton } from '../components/ui/Skeleton'
 import { formatAgo } from '../components/usage/quotaFormat'
 import { attemptStatus, inOrder, runMillis } from '../components/work/attempts'
 import { formatUsd, phaseInfo } from '../components/work/phase'
+import { latestAttempts } from '../components/run/stageNotes'
 import { formatCompact, formatDateTime, formatDuration, statusLabel } from '../format'
 import { useNow } from '../useNow'
 
 const TYPE_LABEL = Object.fromEntries(WORK_ITEM_TYPES.map((t) => [t.value, t.label]))
 
 /**
- * Trabajo (FS-E): lo que quieres conseguir, con qué workflow y cuántos intentos lleva. El intento
- * actual con sus fases, todos los intentos numerados, el resultado (la PR) y lo que ha costado.
- * «Nuevo intento» lanza un workflow en un panel lateral; si hay una aprobación pendiente, se revisa
+ * Trabajo (FS-E): lo que quieres conseguir, con qué workflow y cuántas ejecuciones lleva. La
+ * ejecución actual con sus fases, todas las ejecuciones numeradas, el resultado (la PR) y lo que ha
+ * costado. Una ejecución es una pasada del workflow; los reintentos de una fase son intentos dentro
+ * de ella, no ejecuciones nuevas. «Nueva ejecución» lanza un workflow en un panel lateral; si hay una aprobación pendiente, se revisa
  * en una hoja sin salir. En el móvil, la acción principal queda fija abajo. Archivado (él o su
  * proyecto), no se lanza nada.
  */
@@ -98,16 +100,24 @@ export function WorkItemPage() {
             <p className="work-meta">
               {phase && <Pill tone={phase.tone}>{phase.label}</Pill>}
               {s?.repositoryName && (
-                <span className="tag">
+                <Link
+                  className="tag tag-link"
+                  to={`/projects/${item.data.projectId}`}
+                  title={project.data ? `Proyecto ${project.data.name}` : 'Proyecto'}
+                >
                   <Icon name="repo" size={14} strokeWidth={2.25} />
                   {s.repositoryName}
-                </span>
+                </Link>
               )}
               {workflow && (
-                <span className="tag">
+                <Link
+                  className="tag tag-link"
+                  to={`/workflows/${encodeURIComponent(workflow.key)}`}
+                  title="Workflow"
+                >
                   <Icon name="workflows" size={14} strokeWidth={2.25} />
                   {workflow.key} v{workflow.version}
-                </span>
+                </Link>
               )}
               <span className="muted small">
                 {TYPE_LABEL[item.data.type] ?? item.data.type} · creado el{' '}
@@ -126,7 +136,7 @@ export function WorkItemPage() {
           {canLaunch && (
             <Button variant={pending ? 'secondary' : 'primary'} onClick={() => setLaunching(true)}>
               <Icon name="retry" size={18} strokeWidth={2.5} />
-              Nuevo intento
+              Nueva ejecución
             </Button>
           )}
           {pending && (
@@ -178,14 +188,14 @@ export function WorkItemPage() {
                   <Link to={`/workflows/${encodeURIComponent(workflow.key)}`}>Ver workflow</Link>
                 </p>
               ) : (
-                <p className="muted">Se elige al lanzar el primer intento.</p>
+                <p className="muted">Se elige al lanzar la primera ejecución.</p>
               )}
             </div>
           </li>
           <li className="card">
             <Icon name="retry" size={22} strokeWidth={2.5} />
             <div>
-              <h2>Intentos: las ejecuciones</h2>
+              <h2>Cuántas: las ejecuciones</h2>
               <p>{attemptsSummary(attempts, pending != null)}</p>
             </div>
           </li>
@@ -194,12 +204,10 @@ export function WorkItemPage() {
 
       <div className="work-layout">
         <div className="work-main">
-          {current && !showArchived && (
-            <CurrentAttempt run={current} n={attempts.length} now={now} />
-          )}
+          {current && !showArchived && <CurrentRun run={current} n={attempts.length} now={now} />}
           <section className="card" aria-labelledby="attempts-title">
             <div className="section-head">
-              <h2 id="attempts-title">Todos los intentos</h2>
+              <h2 id="attempts-title">Todas las ejecuciones</h2>
               <ArchivedToggle
                 label="Archivados"
                 on={showArchived}
@@ -207,25 +215,25 @@ export function WorkItemPage() {
               />
             </div>
             <ErrorMessage error={runs.error} />
-            {runs.isPending && <LinesSkeleton label="los intentos" lines={3} />}
+            {runs.isPending && <LinesSkeleton label="las ejecuciones" lines={3} />}
             {runs.data &&
               (attempts.length === 0 ? (
                 showArchived ? (
-                  <EmptyState icon={CirclePlay} title="No hay intentos archivados." />
+                  <EmptyState icon={CirclePlay} title="No hay ejecuciones archivadas." />
                 ) : (
-                  <EmptyState icon={CirclePlay} title="Todavía no hay ningún intento.">
-                    <p>Cada intento es una ejecución del workflow sobre este trabajo.</p>
+                  <EmptyState icon={CirclePlay} title="Todavía no hay ninguna ejecución.">
+                    <p>Cada ejecución es una pasada del workflow sobre este trabajo.</p>
                     {canLaunch && (
                       <Button size="sm" onClick={() => setLaunching(true)}>
-                        Lanzar el primer intento
+                        Lanzar la primera ejecución
                       </Button>
                     )}
                   </EmptyState>
                 )
               ) : (
-                <ol className="attempt-list" aria-label="Intentos del trabajo">
+                <ol className="attempt-list" aria-label="Ejecuciones del trabajo">
                   {[...attempts].reverse().map((r, i) => (
-                    <AttemptRow
+                    <RunRow
                       key={r.id}
                       run={r}
                       n={attempts.length - i}
@@ -250,12 +258,12 @@ export function WorkItemPage() {
             {pending ? (
               <Button onClick={() => setReviewing(pending.id)}>Revisar la aprobación</Button>
             ) : (
-              <Button onClick={() => setLaunching(true)}>Lanzar otro intento</Button>
+              <Button onClick={() => setLaunching(true)}>Lanzar otra ejecución</Button>
             )}
             {pending && canLaunch && (
               <Button
                 variant="secondary"
-                aria-label="Lanzar otro intento"
+                aria-label="Lanzar otra ejecución"
                 onClick={() => setLaunching(true)}
               >
                 <Icon name="retry" size={20} strokeWidth={2.5} />
@@ -268,7 +276,7 @@ export function WorkItemPage() {
       <Sheet
         open={launching}
         onOpenChange={setLaunching}
-        title="Nuevo intento"
+        title="Nueva ejecución"
         description="Cada fase con agente queda en cola hasta que un runner conectado la recoge."
       >
         {repos.data?.length === 0 ? (
@@ -295,12 +303,37 @@ export function WorkItemPage() {
 }
 
 function attemptsSummary(attempts: Run[], waiting: boolean): string {
-  if (attempts.length === 0) return 'Ninguno todavía.'
-  const n = `${attempts.length} ${attempts.length === 1 ? 'intento' : 'intentos'}.`
+  if (attempts.length === 0) return 'Ninguna todavía.'
+  const n = `${attempts.length} ${attempts.length === 1 ? 'ejecución' : 'ejecuciones'}.`
   const last = attempts.at(-1)!
-  if (waiting) return `${n} El actual espera tu aprobación.`
-  if (last.finishedAt == null) return `${n} El actual está en marcha.`
-  return `${n} El último: ${attemptStatus(last).label.toLowerCase()}.`
+  const retries = retriedStages(last)
+  const tries = retries.length > 0 ? ` ${retriesLabel(retries)}.` : ''
+  if (waiting) return `${n} La actual espera tu aprobación.${tries}`
+  if (last.finishedAt == null) return `${n} La actual está en marcha.${tries}`
+  return `${n} La última: ${attemptStatus(last).label.toLowerCase()}.${tries}`
+}
+
+/**
+ * Cuántas veces arrancó una fase en la ejecución. Al reintentar una fase se repiten también las que
+ * dependen de ella; las que se cancelaron sin arrancar no cuentan como intento.
+ */
+function triesOf(run: Run, stageKey: string): number {
+  return run.stages.filter((st) => st.stageKey === stageKey && st.startedAt != null).length
+}
+
+/** Las fases de una ejecución que arrancaron más de una vez, con cuántos intentos llevan. */
+function retriedStages(run: Run): { name: string; attempts: number }[] {
+  return latestAttempts(run)
+    .map((st) => ({ name: st.name ?? st.stageKey, attempts: triesOf(run, st.stageKey) }))
+    .filter((st) => st.attempts > 1)
+}
+
+/** «3 intentos en corregir», «2 intentos en corregir y 2 en juzgar». */
+function retriesLabel(retries: { name: string; attempts: number }[]): string {
+  const parts = retries.map((r, i) =>
+    i === 0 ? `${r.attempts} intentos en ${r.name}` : `${r.attempts} en ${r.name}`,
+  )
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`
 }
 
 const STAGE_TONE: Record<string, string> = {
@@ -312,46 +345,55 @@ const STAGE_TONE: Record<string, string> = {
   STARTING: 'active',
 }
 
-/** El intento actual con sus fases en orden, cada una con su estado. */
-function CurrentAttempt({ run, n, now }: { run: Run; n: number; now: number }) {
+/**
+ * La ejecución actual con sus fases en orden, cada una con el estado de su último intento: una
+ * fase reintentada sale una vez, con cuántos intentos lleva. Cada fase lleva a ella en la ejecución.
+ */
+function CurrentRun({ run, n, now }: { run: Run; n: number; now: number }) {
   const started = run.startedAt ?? run.createdAt
   return (
     <section className="card" aria-labelledby="current-title">
       <div className="section-head">
-        <h2 id="current-title">Intento actual</h2>
+        <h2 id="current-title">Ejecución actual</h2>
         <span className="muted small">
-          <Link to={`/runs/${run.id}`}>Intento {n}</Link> ·{' '}
+          <Link to={`/runs/${run.id}`}>Ejecución {n}</Link> ·{' '}
           {run.finishedAt
             ? `terminó ${formatAgo(run.finishedAt, now)}`
             : `empezó ${formatAgo(started, now)}`}
         </span>
       </div>
-      <ol className="stage-flow" aria-label="Fases del intento actual">
-        {run.stages.map((st) => (
-          <li key={st.id} className={`stage-step tone-${STAGE_TONE[st.status] ?? 'idle'}`}>
-            <span>{st.name ?? st.stageKey}</span>
-            <span className="visually-hidden">: {statusLabel(st.status)}</span>
-          </li>
-        ))}
+      <ol className="stage-flow" aria-label="Fases de la ejecución actual">
+        {latestAttempts(run).map((st) => {
+          const tries = triesOf(run, st.stageKey)
+          const agent = st.agents.at(-1)
+          const to = agent
+            ? `/runs/${run.id}?main=summary&agent=${encodeURIComponent(agent.id)}`
+            : `/runs/${run.id}`
+          return (
+            <li key={st.stageKey} className={`stage-step tone-${STAGE_TONE[st.status] ?? 'idle'}`}>
+              <Link to={to}>
+                {st.name ?? st.stageKey}
+                <span className="visually-hidden">: {statusLabel(st.status)}</span>
+                {tries > 1 && (
+                  <small className="stage-step-tries" title={`${tries} intentos de la fase`}>
+                    {tries} intentos
+                  </small>
+                )}
+              </Link>
+            </li>
+          )
+        })}
       </ol>
     </section>
   )
 }
 
-function AttemptRow({
-  run,
-  n,
-  current,
-  now,
-}: {
-  run: Run
-  n: number
-  current: boolean
-  now: number
-}) {
+function RunRow({ run, n, current, now }: { run: Run; n: number; current: boolean; now: number }) {
   const status = attemptStatus(run)
+  const retries = retriedStages(run)
   const detail = [
     run.workflow && `${run.workflow.key} v${run.workflow.version}`,
+    retries.length > 0 ? retriesLabel(retries) : null,
     run.cancelRequestedAt && run.status === 'CANCELLED' ? 'cancelado a mano' : null,
     `lanzado el ${formatDateTime(run.createdAt)}`,
   ]
@@ -361,7 +403,7 @@ function AttemptRow({
     <li className="attempt-row">
       <span className="attempt-n">
         <Link to={`/runs/${run.id}`} className="row-link">
-          Intento {n}
+          Ejecución {n}
         </Link>
         {current && <small className="muted">actual</small>}
       </span>
@@ -411,14 +453,14 @@ function ResultCard({ summary: s }: { summary: WorkItemSummary | undefined }) {
         </ul>
       ) : (
         <p className="muted">
-          Aún no hay cambios entregados. Cuando un intento abra la PR, aparecerá aquí.
+          Aún no hay cambios entregados. Cuando una ejecución abra la PR, aparecerá aquí.
         </p>
       )}
     </section>
   )
 }
 
-/** Lo que ha costado el trabajo: todos sus intentos, lo gastado sin resultado, tokens y tiempo. */
+/** Lo que ha costado el trabajo: todas sus ejecuciones, lo gastado sin resultado, tokens y tiempo. */
 function CostCard({ runs, now }: { runs: Run[]; now: number }) {
   const sum = (of: (r: Run) => number | null) => {
     const values = runs.map(of).filter((v): v is number => v != null)
@@ -436,12 +478,12 @@ function CostCard({ runs, now }: { runs: Run[]; now: number }) {
       <div className="section-head">
         <h2 id="cost-title">Lo que ha costado</h2>
         <span className="muted small">
-          {runs.length === 1 ? 'el intento' : `los ${runs.length} intentos`}
+          {runs.length === 1 ? 'la ejecución' : `las ${runs.length} ejecuciones`}
         </span>
       </div>
       <p className="work-cost-total">{formatUsd(total)}</p>
       {wasted != null && wasted > 0 && (
-        <p className="muted small">{formatUsd(wasted)} en intentos sin resultado</p>
+        <p className="muted small">{formatUsd(wasted)} en ejecuciones sin resultado</p>
       )}
       <dl className="work-cost-facts">
         <div>
@@ -451,7 +493,7 @@ function CostCard({ runs, now }: { runs: Run[]; now: number }) {
           </dd>
         </div>
         <div>
-          <dt>Tiempo de los intentos</dt>
+          <dt>Tiempo de las ejecuciones</dt>
           <dd>{formatDuration(time)}</dd>
         </div>
       </dl>
