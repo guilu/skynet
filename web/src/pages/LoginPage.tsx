@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { Eye, EyeOff } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { api, type Session } from '../api'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { LEAVE_MS, LoginSkyny } from '../components/companion/LoginSkyny'
@@ -23,7 +23,8 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
   // Bien: Skyny sale volando y la web entra cuando se ha ido (sin 3D, al momento).
   const [leaving, setLeaving] = useState(false)
   const login = useMutation({
-    mutationFn: () => api.login(username.trim(), password),
+    mutationFn: (fields: { username: string; password: string }) =>
+      api.login(fields.username.trim(), fields.password),
     onSuccess: (session) => {
       if (!can3D()) return onLogin(session)
       setLeaving(true)
@@ -36,9 +37,29 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
     heading.current?.focus()
   }, [])
 
-  const submit = (e: FormEvent) => {
+  /*
+   * Los valores salen del propio formulario y no solo del estado: el autorrelleno del navegador o
+   * del gestor de contraseñas puede escribir en los campos sin que React se entere.
+   */
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    login.mutate()
+    if (login.isPending || leaving) return
+    const data = new FormData(e.currentTarget)
+    login.mutate({
+      username: String(data.get('username') ?? username),
+      password: String(data.get('password') ?? password),
+    })
+  }
+
+  /*
+   * Enter en cualquiera de los dos campos entra, sin depender del envío implícito del navegador
+   * (que no siempre salta, p. ej. tras un autorrelleno o con una tecla muerta a medias).
+   */
+  const enterSubmits = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+    if (!(e.target instanceof HTMLInputElement)) return
+    e.preventDefault()
+    e.currentTarget.requestSubmit()
   }
 
   return (
@@ -56,10 +77,11 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
           <h1 ref={heading} tabIndex={-1}>
             Entra en Skynet
           </h1>
-          <form className="form" onSubmit={submit}>
+          <form className="form" onSubmit={submit} onKeyDown={enterSubmits}>
             <label>
               Usuario
               <input
+                name="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
@@ -70,6 +92,7 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
               <label>
                 Contraseña
                 <input
+                  name="password"
                   type={reveal ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
