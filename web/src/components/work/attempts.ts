@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, type Run } from '../../api'
 import type { StatusTone } from '../../format'
+import { latestAttempts } from '../run/stageNotes'
 
 /** Los intentos de un trabajo, del primero al último: el número de cada uno es su posición. */
 export function inOrder(runs: Run[]): Run[] {
@@ -8,7 +9,7 @@ export function inOrder(runs: Run[]): Run[] {
 }
 
 /**
- * El número de intento de una ejecución dentro de su trabajo (FS-E): «Intento 3 de DEMO-4». Usa
+ * El número de una ejecución dentro de su trabajo (FS-E): «Ejecución 3 de DEMO-4». Usa
  * la misma consulta que la página del trabajo, así que no cuesta peticiones de más al volver.
  */
 export function useAttempt(run: Pick<Run, 'id' | 'workItemId'> | undefined) {
@@ -29,9 +30,9 @@ export function runMillis(run: Run, now: number): number | null {
   return Math.max(0, end - Date.parse(run.startedAt))
 }
 
-/** La fase en la que falló un intento, si la hay. */
+/** La fase en la que falló una ejecución, si la hay: la del último intento de cada fase. */
 export function failedStage(run: Run): string | null {
-  const stage = run.stages.find((s) => s.status === 'FAILED')
+  const stage = latestAttempts(run).find((s) => s.status === 'FAILED')
   return stage ? (stage.name ?? stage.stageKey) : null
 }
 

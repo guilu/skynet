@@ -84,7 +84,7 @@ describe('Página del proyecto', () => {
       'href',
       `/work-items/${projectOverview.workItems[0].id}`,
     )
-    expect(needs).toHaveTextContent('PR #44 abierta · 3 intentos · 2,14 US$')
+    expect(needs).toHaveTextContent('PR #44 abierta · 3 ejecuciones · 2,14 US$')
     const recent = await screen.findByRole('region', { name: 'Cambios' })
     expect(within(recent).getByRole('link', { name: /PR #44/ })).toBeVisible()
     const cost = screen.getByRole('region', { name: 'Coste por trabajo' })

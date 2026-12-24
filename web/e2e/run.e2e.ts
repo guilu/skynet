@@ -68,8 +68,8 @@ test('crear, lanzar, seguir en vivo, reconectar y ver el resultado', async ({ pa
   })
 
   await test.step('lanzar con límites', async () => {
-    await page.getByRole('button', { name: 'Nuevo intento' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Nuevo intento' })
+    await page.getByRole('button', { name: 'Nueva ejecución' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Nueva ejecución' })
     await sheet.getByLabel('Prompt').fill('La función add de calc.py resta: arréglala')
     await sheet.getByLabel('Turnos máximos').fill('5')
     await sheet.getByRole('button', { name: 'Lanzar', exact: true }).click()

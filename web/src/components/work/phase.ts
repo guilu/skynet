@@ -30,10 +30,10 @@ export function formatUsd(usd: number | null): string {
   return `${usd.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} US$`
 }
 
-/** «3 intentos · 2,14 US$» o «sin empezar». */
+/** «3 ejecuciones · 2,14 US$» o «sin empezar». */
 export function attemptsLine(w: Pick<WorkItemSummary, 'attempts' | 'costUsd'>): string {
   if (w.attempts === 0) return 'sin empezar'
-  const n = `${w.attempts} ${w.attempts === 1 ? 'intento' : 'intentos'}`
+  const n = `${w.attempts} ${w.attempts === 1 ? 'ejecución' : 'ejecuciones'}`
   return w.costUsd == null ? n : `${n} · ${formatUsd(w.costUsd)}`
 }
 

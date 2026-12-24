@@ -187,7 +187,7 @@ function WorkCard({ item: w }: { item: WorkItemSummary }) {
         )}
       </span>
       <small className="muted">
-        {w.phase === 'STUCK' ? 'el último intento falló · ' : ''}
+        {w.phase === 'STUCK' ? 'la última ejecución falló · ' : ''}
         {w.pullRequest?.number != null
           ? `PR #${w.pullRequest.number} ${w.pullRequest.status === 'MERGED' ? 'fusionada' : 'abierta'} · `
           : ''}
@@ -238,7 +238,7 @@ export function ProjectAttention({
               </span>
               <span>
                 <Link to={`/work-items/${w.id}`} className="row-link">
-                  <span className="key">{w.key}</span> atascado: el último intento falló
+                  <span className="key">{w.key}</span> atascado: la última ejecución falló
                 </Link>
                 <small>
                   {[w.repositoryName, attemptsLine(w)].filter(Boolean).join(' · ')} sin resultado
@@ -312,7 +312,7 @@ export function CostByWork({ items }: { items: WorkItemSummary[] }) {
                   <span className="key">{w.key}</span>
                 </Link>
                 <small className="muted">
-                  {[w.workflowKey, plural(w.attempts, 'intento', 'intentos')]
+                  {[w.workflowKey, plural(w.attempts, 'ejecución', 'ejecuciones')]
                     .filter(Boolean)
                     .join(' · ')}
                 </small>

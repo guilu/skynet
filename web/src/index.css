@@ -3667,6 +3667,34 @@
     font-size: 0.78rem;
   }
 
+  /* Un chip que lleva a otra página: del color de los enlaces, para distinguirlo de los que solo
+     informan. */
+  a.chip-link {
+    border-color: var(--primary-soft);
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+    text-decoration: none;
+  }
+
+  a.chip-link:hover {
+    border-color: var(--primary);
+    color: var(--primary-ink);
+  }
+
+  /* Los que solo informan no reaccionan al ratón: no llevan a ningún sitio. */
+  .hero-chips li.chip {
+    cursor: default;
+  }
+
+  .hero-chips li.chip:hover {
+    border-color: var(--border);
+    color: var(--muted);
+  }
+
+  .hero-chips li.chip:active {
+    transform: none;
+  }
+
   .hero-actions {
     grid-column: 2;
     display: flex;
@@ -4905,6 +4933,18 @@
     font-size: 0.8125rem;
     font-weight: 600;
     white-space: nowrap;
+  }
+
+  /* Una etiqueta que lleva a otra página: del color de los enlaces, como `.chip-link`. */
+  a.tag-link {
+    border-color: var(--primary-soft);
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+    text-decoration: none;
+  }
+
+  a.tag-link:hover {
+    border-color: var(--primary);
   }
 
   .tag-on {
@@ -11781,6 +11821,21 @@
     left: -21px;
     transform: translateY(-50%);
     color: var(--muted);
+  }
+
+  .stage-step a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .stage-step a:hover {
+    text-decoration: underline;
+  }
+
+  .stage-step-tries {
+    margin-left: 6px;
+    font-size: 0.75rem;
+    opacity: 0.8;
   }
 
   .stage-step.tone-ok {

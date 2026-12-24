@@ -291,7 +291,7 @@ describe('App', () => {
     // El trabajo atascado, con su proyecto, repositorio y lo gastado sin resultado.
     expect(
       within(attention).getByRole('link', {
-        name: /WEB-7 · Pago con Bizum: el último intento falló.*Analizador de texto › demo-repo · 2 intentos · 1,92 US\$ gastados sin resultado.*Ver intentos/,
+        name: /WEB-7 · Pago con Bizum: la última ejecución falló.*Analizador de texto › demo-repo · 2 ejecuciones · 1,92 US\$ gastados sin resultado.*Ver ejecuciones/,
       }),
     ).toHaveAttribute('href', '/work-items/w-stuck')
     const agent = dashboardSummary.unresponsiveAgents[0]
@@ -322,12 +322,12 @@ describe('App', () => {
       within(card).getByRole('row', { name: /demo-repo main 2 en marcha 1 abierta 14,10 US\$/ }),
     ).toBeVisible()
     expect(
-      within(card).getByText('2 intentos en marcha · 1 PR por revisar · 18,30 US$ en 30 días'),
+      within(card).getByText('2 ejecuciones en marcha · 1 PR por revisar · 18,30 US$ en 30 días'),
     ).toBeVisible()
     // Los pendientes, primero lo que te necesita.
     const pending = screen.getByRole('region', { name: 'Trabajos pendientes' })
     const rows = within(pending).getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent(/DEMO-4.*Te necesita.*3 intentos · 2,14 US\$/)
+    expect(rows[0]).toHaveTextContent(/DEMO-4.*Te necesita.*3 ejecuciones · 2,14 US\$/)
     expect(rows[1]).toHaveTextContent(/WEB-7.*Atascado/)
     expect(within(pending).getByRole('link', { name: /Ver los 2/ })).toHaveAttribute(
       'href',
@@ -683,7 +683,7 @@ describe('App', () => {
       '/api/providers': providers,
     })
     renderAt('/work-items/w1', <App />)
-    const open = await screen.findByRole('button', { name: 'Nuevo intento' })
+    const open = await screen.findByRole('button', { name: 'Nueva ejecución' })
     await waitFor(() => expect(open).toBeEnabled())
     fireEvent.click(open)
     fireEvent.change(await screen.findByLabelText('Prompt'), { target: { value: 'Haz X' } })
@@ -808,7 +808,7 @@ describe('App', () => {
       ],
     })
     renderAt('/work-items/w1', <App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo intento' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Nueva ejecución' }))
     // adhoc sale el primero y es el que se elige por defecto.
     const select = await screen.findByLabelText('Workflow')
     await waitFor(() => expect(select).toHaveValue('adhoc'))
@@ -897,7 +897,7 @@ describe('App', () => {
     expect(within(tree).getByText('Pendiente')).toBeInTheDocument()
     expect(localStorage.getItem('skynet.runProgress.view')).toBe('list')
     localStorage.removeItem('skynet.runProgress.view')
-    expect(screen.getByRole('link', { name: 'Tres fases' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Tres fases v3/ })).toHaveAttribute(
       'href',
       '/workflows/dag',
     )

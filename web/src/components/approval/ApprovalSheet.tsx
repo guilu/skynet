@@ -19,7 +19,7 @@ export function ApprovalSheet({
   onClose,
 }: {
   approvalId: string | null
-  /** Lo que lleva gastado el trabajo, con todos sus intentos. */
+  /** Lo que lleva gastado el trabajo, con todas sus ejecuciones. */
   workCostUsd: number | null
   onClose: () => void
 }) {
@@ -49,11 +49,11 @@ export function ApprovalSheet({
           <p>{a.evidence.consequences.approve}</p>
           <dl className="approval-sheet-cost">
             <div>
-              <dt>Este intento</dt>
+              <dt>Esta ejecución</dt>
               <dd>{formatUsd(a.evidence.costUsd)}</dd>
             </div>
             <div>
-              <dt>El trabajo, con todos sus intentos</dt>
+              <dt>El trabajo, con todas sus ejecuciones</dt>
               <dd>{formatUsd(workCostUsd)}</dd>
             </div>
           </dl>

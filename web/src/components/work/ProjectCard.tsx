@@ -86,7 +86,7 @@ export function ProjectCard({ project }: { project: Project }) {
       {o && (
         <footer className="proj-card-foot">
           {[
-            plural(o.activeRuns, 'intento en marcha', 'intentos en marcha'),
+            plural(o.activeRuns, 'ejecución en marcha', 'ejecuciones en marcha'),
             plural(o.openPullRequests, 'PR por revisar', 'PRs por revisar'),
             `${formatUsd(o.costUsd)} en 30 días`,
           ].join(' · ')}
